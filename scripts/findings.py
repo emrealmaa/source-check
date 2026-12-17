@@ -6,6 +6,7 @@ Hata yoksa 0, varsa hataları basıp 1 ile çıkar.
 from __future__ import annotations
 
 import json
+import re
 import sys
 
 LANGUAGES = {"tr", "en"}
@@ -21,13 +22,49 @@ FINDING_FIELDS = (
 )
 
 
+URL = re.compile(r"https?://[^\s<>]+")
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _type_errors(f: dict, fid: str) -> list[str]:
+    errors: list[str] = []
+    for key in ("id", "location", "quote"):
+        if not _is_text(f[key]):
+            errors.append(f"{fid}: {key} boş olmayan metin olmalı")
+    for key in ("claim_type", "origin"):
+        if not isinstance(f[key], str):
+            errors.append(f"{fid}: {key} metin olmalı")
+    for key in ("world", "correction", "note", "suggestion"):
+        if f[key] is not None and not isinstance(f[key], str):
+            errors.append(f"{fid}: {key} metin ya da null olmalı")
+
+    refs = f["source_refs"]
+    if refs is not None and not isinstance(refs, list):
+        errors.append(f"{fid}: source_refs bir liste olmalı")
+    elif any(not isinstance(r, dict) or not _is_text(r.get("source")) or not _is_text(r.get("quote"))
+             for r in refs or []):
+        errors.append(f'{fid}: source_refs öğeleri {{"source": ..., "quote": ...}} olmalı, ikisi de dolu')
+
+    links = f["web_sources"]
+    if links is not None and not isinstance(links, list):
+        errors.append(f"{fid}: web_sources bir liste olmalı")
+    elif any(not isinstance(u, str) or not URL.fullmatch(u) for u in links or []):
+        errors.append(f"{fid}: web_sources yalnızca http(s):// ile başlayan tam URL'ler içermeli")
+    return errors
+
+
 def _validate_finding(f: dict, sources_provided: bool) -> list[str]:
     fid = f.get("id", "?")
     missing = [k for k in FINDING_FIELDS if k not in f]
     if missing:
         return [f"{fid}: eksik alan(lar): {', '.join(missing)}"]
 
-    errors: list[str] = []
+    errors = _type_errors(f, fid)
+    if errors:
+        return errors  # tipler yanlışken aşağıdaki kurallar denetlenemez
     origin, world = f["origin"], f["world"]
     refs, links = f["source_refs"] or [], f["web_sources"] or []
 
@@ -44,6 +81,11 @@ def _validate_finding(f: dict, sources_provided: bool) -> list[str]:
         errors.append(f"{fid}: origin=fabricated ama source_refs dolu")
     if not sources_provided and origin != "not_checked":
         errors.append(f"{fid}: kaynak verilmedi, origin yalnızca not_checked olabilir (şu an {origin!r})")
+
+    if f["claim_type"] in ("statistic", "regulation") and world is None:
+        errors.append(f"{fid}: claim_type={f['claim_type']} dünya bilgisidir; world dolu olmalı (bulamadıysan not_found)")
+    if sources_provided and origin == "not_checked" and world is None and f["claim_type"] != "placeholder":
+        errors.append(f"{fid}: kaynak verildi; origin=not_checked yalnızca placeholder ya da world dolu bulguda olabilir")
 
     if origin == "elaborated":
         if refs:
@@ -112,7 +154,11 @@ def validate(report: dict) -> list[str]:
         return [f"rapor: eksik alan(lar): {', '.join(missing)}"]
 
     errors: list[str] = []
-    if report["language"] not in LANGUAGES:
+    if not _is_text(report["document"]):
+        errors.append("document boş olmayan metin olmalı")
+    if not isinstance(report["sources"], list) or not all(_is_text(s) for s in report["sources"]):
+        errors.append("sources kaynak adlarından oluşan bir liste olmalı")
+    if not isinstance(report["language"], str) or report["language"] not in LANGUAGES:
         errors.append(f"language 'tr' ya da 'en' olmalı (şu an {report['language']!r})")
     if not isinstance(report["sources_provided"], bool):
         errors.append("sources_provided true/false olmalı")
@@ -124,11 +170,16 @@ def validate(report: dict) -> list[str]:
     if not isinstance(report["findings"], list):
         return errors + ["findings bir liste olmalı"]
 
+    seen: set[str] = set()
     for f in report["findings"]:
         if not isinstance(f, dict):
             errors.append("her bulgu bir JSON nesnesi olmalı")
             continue
         errors.extend(_validate_finding(f, report["sources_provided"] is True))
+        if isinstance(f.get("id"), str):
+            if f["id"] in seen:
+                errors.append(f"{f['id']}: aynı id birden çok bulguda var")
+            seen.add(f["id"])
     return errors
 
 
@@ -137,7 +188,7 @@ def main(argv: list[str]) -> int:
         print("Kullanım: python scripts/findings.py findings.json", file=sys.stderr)
         return 2
     sys.stdout.reconfigure(encoding="utf-8")
-    with open(argv[1], encoding="utf-8") as fh:
+    with open(argv[1], encoding="utf-8-sig") as fh:
         report = json.load(fh)
     errors = validate(report)
     for e in errors:

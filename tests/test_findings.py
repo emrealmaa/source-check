@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from findings import validate
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "findings.py"
@@ -353,3 +355,71 @@ def test_contradiction_same_quote_different_location_ok():
     a = {"location": "s.2 / Özet", "quote": "tüm üretim yerli"}
     b = {"location": "s.5 / Tedarik", "quote": "tüm üretim yerli"}
     assert validate(report(contradictions=[contradiction(a=a, b=b)])) == []
+
+
+# --- tip denetimi: hatalı tip çökme değil, hata mesajı üretmeli ---
+@pytest.mark.parametrize("overrides", [
+    {"source_refs": ["notlar.txt"]},
+    {"source_refs": [{"source": "n"}]},
+    {"source_refs": [{"source": "n", "quote": " "}]},
+    {"source_refs": "notlar.txt"},
+    {"quote": None},
+    {"quote": " "},
+    {"location": None},
+    {"note": 5},
+    {"suggestion": []},
+    {"correction": 3},
+    {"origin": ["sourced"]},
+    {"world": ["verified"]},
+    {"claim_type": ["number"]},
+    {"id": None},
+])
+def test_wrong_finding_types_are_errors(overrides):
+    assert validate(report(finding(**overrides)))
+
+
+@pytest.mark.parametrize("links", ["https://a.b", [{"url": "https://a.b"}], ["hafizam"],
+                                   ["https://a.b\n# x"], [""], ["https://"]])
+def test_web_sources_must_be_list_of_urls(links):
+    f = finding(claim_type="statistic", origin="not_checked", source_refs=[],
+                world="verified", web_sources=links)
+    assert validate(report(f))
+
+
+@pytest.mark.parametrize("overrides", [
+    {"sources": None}, {"sources": "notlar.txt"}, {"sources": [1]},
+    {"document": None}, {"language": ["tr"]},
+])
+def test_wrong_report_types_are_errors(overrides):
+    assert validate(report(**overrides))
+
+
+def test_null_optional_texts_ok():
+    assert validate(report(finding(note=None, suggestion=None, correction=None))) == []
+
+
+def test_duplicate_ids_are_errors():
+    errors = validate(report(finding(id="F1"), finding(id="F1", quote="başka")))
+    assert any("F1" in e for e in errors)
+
+
+# --- hüküm kuralları (bkz. verdicts.md) ---
+@pytest.mark.parametrize("claim_type", ["statistic", "regulation"])
+def test_world_claim_types_need_world_verdict(claim_type):
+    assert validate(report(finding(claim_type=claim_type, origin="fabricated", source_refs=[])))
+    assert validate(report(finding(claim_type=claim_type, origin="not_checked", source_refs=[],
+                                   world="not_found"))) == []
+
+
+@pytest.mark.parametrize("claim_type", ["number", "commitment"])
+def test_not_checked_needs_reason_when_sources_given(claim_type):
+    f = finding(claim_type=claim_type, origin="not_checked", source_refs=[])
+    assert validate(report(f))
+    assert validate(report(f, sources_provided=False, sources=[])) == []
+
+
+def test_cli_reads_json_with_bom(tmp_path):
+    path = tmp_path / "f.json"
+    path.write_text(json.dumps(report()), encoding="utf-8-sig")
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True)
+    assert proc.returncode == 0

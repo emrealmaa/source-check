@@ -63,7 +63,7 @@ def main(argv: list[str]) -> int:
         return 2
     sys.stdout.reconfigure(encoding="utf-8")
     expected = json.loads((Path(argv[1]) / "expected.json").read_text(encoding="utf-8"))
-    findings = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+    findings = json.loads(Path(argv[2]).read_text(encoding="utf-8-sig"))
 
     errors = validate(findings)
     if errors:

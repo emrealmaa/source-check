@@ -1,6 +1,9 @@
 """findings.json'dan sabit sıralı Markdown rapor basar.
 
-Kullanım: python scripts/render_report.py findings.json > rapor.md
+Kullanım: python scripts/render_report.py findings.json [rapor.md]
+
+Raporu ekrana basar; ikinci argüman verilirse UTF-8 dosya olarak da yazar.
+(PowerShell 5.1'de ">" dosyayı UTF-16 yazıp karakterleri bozduğu için.)
 
 Her bulgu raporda yalnızca bir kez, öncelik sırasında ilk denk geldiği
 bölümde çıkar: Taahhütler > ⬜ > 🔴 > ↔ > 🟡 > ❌ > ❓ > ✅ > ➕ > ⚪ > 🟢
@@ -100,40 +103,52 @@ def _marks(f: dict) -> str:
     return (ORIGIN_MARK[f["origin"]] + WORLD_MARK[f["world"]]) or "⚪"
 
 
-def _short(text: str) -> str:
-    text = " ".join(text.split())
-    return text if len(text) <= SHORT_QUOTE else text[:SHORT_QUOTE].rstrip() + "…"
-
-
-def _detail_row(f: dict, t: dict) -> list[str]:
-    lines = [f'- {_marks(f)} **{f["location"]}** — "{f["quote"]}"']
-    for ref in f["source_refs"] or []:
-        lines.append(f'  - {t["source"]}: {ref["source"]}: "{ref["quote"]}"')
-    if f["web_sources"]:
-        lines.append(f'  - {t["web"]}: ' + ", ".join(f["web_sources"]))
-    if f["correction"]:
-        lines.append(f'  - {t["correction"]}: {f["correction"]}')
-    if f["note"]:
-        lines.append(f'  - {f["note"]}')
-    if f["suggestion"]:
-        lines.append(f'  - {t["suggestion"]}: {f["suggestion"]}')
-    return lines
-
-
-def _short_row(f: dict) -> list[str]:
-    return [f'- {_marks(f)} {f["location"]} — "{_short(f["quote"])}"']
-
-
 def _flat(text: str) -> str:
     return " ".join(text.split())
 
 
+# Yalnızca Markdown/HTML olarak çalışabilecek karakterler; "notlar_v2" gibi
+# kelime içi ve "____" gibi boşluk çizgileri biçimlendirme yapmadığı için kalır.
+_MD_SPECIAL = re.compile(r"[\\`*~<\[\]]|(?<!\w)_+(?=[^\W_])|(?<=[^\W_])_+(?!\w)|&(?=#?\w+;)")
+
+
+def _md(text: str) -> str:
+    """Belgeden gelen metni rapora güvenle koyar: tek satır, biçimlendirme yok."""
+    return _MD_SPECIAL.sub(lambda m: "".join("\\" + c for c in m.group()), _flat(text))
+
+
+def _short(text: str) -> str:
+    text = _flat(text)
+    return text if len(text) <= SHORT_QUOTE else text[:SHORT_QUOTE].rstrip() + "…"
+
+
+def _detail_row(f: dict, t: dict) -> list[str]:
+    lines = [f'- {_marks(f)} **{_md(f["location"])}** — "{_md(f["quote"])}"']
+    for ref in f["source_refs"] or []:
+        lines.append(f'  - {t["source"]}: {_md(ref["source"])}: "{_md(ref["quote"])}"')
+    if f["web_sources"]:
+        lines.append(f'  - {t["web"]}: ' + ", ".join(f["web_sources"]))
+    if f["correction"]:
+        lines.append(f'  - {t["correction"]}: {_md(f["correction"])}')
+    if f["note"]:
+        lines.append(f'  - {_md(f["note"])}')
+    if f["suggestion"]:
+        lines.append(f'  - {t["suggestion"]}: {_md(f["suggestion"])}')
+    return lines
+
+
+def _short_row(f: dict) -> list[str]:
+    # ➕ yan yana duran ayrıntıları tek bulguda toplar; kısaltılırsa sondakiler kaybolur
+    quote = f["quote"] if f["origin"] == "elaborated" else _short(f["quote"])
+    return [f'- {_marks(f)} {_md(f["location"])} — "{_md(quote)}"']
+
+
 def _contradiction_row(c: dict) -> list[str]:
     a, b = c["a"], c["b"]
-    lines = [f'- ↔ **{_flat(a["location"])}** — "{_flat(a["quote"])}" ↔ '
-             f'**{_flat(b["location"])}** — "{_flat(b["quote"])}"']
+    lines = [f'- ↔ **{_md(a["location"])}** — "{_md(a["quote"])}" ↔ '
+             f'**{_md(b["location"])}** — "{_md(b["quote"])}"']
     if c["note"].strip():
-        lines.append(f'  - {_flat(c["note"])}')
+        lines.append(f'  - {_md(c["note"])}')
     return lines
 
 
@@ -156,7 +171,7 @@ def _field_name(f: dict) -> str:
         name = name.strip(" ,:;")
     while name.startswith("(") and name.count("(") > name.count(")"):
         name = name[1:].strip(" ,:;")
-    return name or _flat(f["note"]) or quote
+    return name or _flat(f["note"] or "") or quote
 
 
 def _group_key(location: str) -> tuple:
@@ -198,7 +213,7 @@ def _placeholder_rows(items: list[dict], t: dict) -> list[str]:
         total = sum(g["names"].values())
         word = t["field_one"] if total == 1 else t["field_many"]
         names = ", ".join(n if c == 1 else f"{n} ×{c}" for n, c in g["names"].items())
-        rows.append(f"- ⬜ {label}: {total} {word} ({names})")
+        rows.append(f"- ⬜ {_md(label)}: {total} {word} ({_md(names)})")
     return rows
 
 
@@ -212,8 +227,8 @@ def render(report: dict) -> str:
     for f in report["findings"]:
         grouped[_section(f)].append(f)
 
-    sources = ", ".join(report["sources"]) or t["no_sources"]
-    out = [f'# {t["title"].format(document=report["document"])}', "",
+    sources = ", ".join(_md(s) for s in report["sources"]) or t["no_sources"]
+    out = [f'# {t["title"].format(document=_md(report["document"]))}', "",
            t["sources"].format(sources=sources), ""]
     if not report["sources_provided"]:
         out += [f'> {t["banner"]}', ""]
@@ -239,17 +254,23 @@ def render(report: dict) -> str:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("Kullanım: python scripts/render_report.py findings.json", file=sys.stderr)
+    if len(argv) not in (2, 3):
+        print("Kullanım: python scripts/render_report.py findings.json [rapor.md]", file=sys.stderr)
+        return 2
+    if len(argv) == 3 and Path(argv[2]).resolve() == Path(argv[1]).resolve():
+        print("Rapor, findings dosyasının üzerine yazılamaz", file=sys.stderr)
         return 2
     sys.stdout.reconfigure(encoding="utf-8")
-    with open(argv[1], encoding="utf-8") as fh:
+    with open(argv[1], encoding="utf-8-sig") as fh:
         report = json.load(fh)
     try:
-        print(render(report), end="")
+        text = render(report)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1
+    if len(argv) == 3:
+        Path(argv[2]).write_bytes(text.encode("utf-8"))
+    print(text, end="")
     return 0
 
 

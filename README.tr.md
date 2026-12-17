@@ -75,7 +75,7 @@ Claude'a belgeyi ve belgeyi neye dayanarak yazdığını ver, sonra sor:
 
 Notlar, eski belgeler, e-postalar ve o anki sohbet kaynak sayılır. Hiç kaynak vermezsen sadece web kontrolü yapar ve bunu raporda belirtir.
 
-`.docx`, `.pdf`, `.md`, `.txt` ve yapıştırılmış metni okur. Metin katmanı olmayan taranmış PDF'ler desteklenmez.
+`.docx`, `.pdf`, `.md`, `.txt` ve yapıştırılmış metni okur. Metin katmanı olmayan taranmış PDF'ler desteklenmez; yalnızca bazı sayfalar taranmışsa hangilerini kontrol edemediğini söyler.
 
 ## Yapmadıkları
 

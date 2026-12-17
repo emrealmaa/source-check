@@ -75,7 +75,7 @@ Give Claude the document and whatever you based it on, then ask:
 
 Notes, old documents, emails and the current chat all count as sources. Without any source, it only does the web check and says so in the report.
 
-It reads `.docx`, `.pdf`, `.md`, `.txt` and pasted text. Scanned PDFs without a text layer are not supported.
+It reads `.docx`, `.pdf`, `.md`, `.txt` and pasted text. Scanned PDFs without a text layer are not supported; if only some pages are scanned, it tells you which ones it couldn't check.
 
 ## What it doesn't do
 

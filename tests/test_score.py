@@ -111,7 +111,7 @@ def test_cli(tmp_path):
     case.mkdir()
     (case / "expected.json").write_text(json.dumps(EXPECTED, ensure_ascii=False), encoding="utf-8")
     good = tmp_path / "good.json"
-    good.write_text(json.dumps(report(red("25 saha ziyareti"), red("50 adetlik ilk parti")),
+    good.write_text(json.dumps(report({**red("25 saha ziyareti"), "id": "F2"}, red("50 adetlik ilk parti")),
                                ensure_ascii=False), encoding="utf-8")
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps(report(red("25 saha ziyareti")), ensure_ascii=False),

@@ -44,7 +44,7 @@ LINK = ["https://example.org/kaynak"]
 
 
 def one_of_each():
-    """Kaynak verilmiş raporda her bölüme düşen birer bulgu."""
+    """Kaynak verilmiş raporda her bölüme düşen birer bulgu (⚪ yalnızca kaynaksız raporda olur)."""
     return [
         finding(id="F1", quote="taahhüt A", claim_type="commitment", origin="fabricated", source_refs=[]),
         finding(id="F9", quote="boş alan P", claim_type="placeholder", origin="not_checked", source_refs=[]),
@@ -56,7 +56,6 @@ def one_of_each():
         finding(id="F6", quote="doğru F", origin="not_checked", source_refs=[],
                 world="verified", web_sources=LINK),
         finding(id="F10", quote="eklenmiş X", origin="elaborated", source_refs=[]),
-        finding(id="F7", quote="kontrolsüz G", origin="not_checked", source_refs=[]),
         finding(id="F8", quote="kaynaklı H", origin="sourced"),
     ]
 
@@ -68,7 +67,8 @@ def test_commitments_first():
 
 def test_section_order():
     out = render(report(*one_of_each(), contradictions=[contradiction()]))
-    positions = [out.index(h) for h in TR_HEADERS]
+    headers = [h for h in TR_HEADERS if not h.startswith("⚪")]
+    positions = [out.index(h) for h in headers]
     assert positions == sorted(positions)
     assert out.index(TR_HEADERS[-1]) < out.index(TR_FOOTNOTE)
 
@@ -108,7 +108,10 @@ def test_no_sources_banner_en():
 def test_language_en_labels():
     out = render(report(*one_of_each(), language="en", contradictions=[contradiction()]))
     for header in EN_HEADERS:
-        assert header in out
+        assert (header in out) != header.startswith("⚪")
+    unchecked = finding(origin="not_checked", source_refs=[])
+    assert "⚪ NOT CHECKED (1)" in render(
+        report(unchecked, language="en", sources_provided=False, sources=[]))
     for header in TR_HEADERS:
         assert header not in out
     assert "Not:" not in out
@@ -151,7 +154,7 @@ def test_sourced_commitment_goes_to_commitments():
 
 
 def test_world_finding_shows_only_web_mark():
-    f = finding(quote="beyaz baston menzili", origin="not_checked", source_refs=[],
+    f = finding(quote="raf kapasitesi", origin="not_checked", source_refs=[],
                 world="verified", web_sources=LINK)
     out = render(report(f))
     assert "- ✅ " in out
@@ -177,7 +180,7 @@ def test_unfilled_and_added_sections_en():
 
 
 def test_unfilled_and_added_rows_are_single_line():
-    quote = "[Hedef Gramaj,\n örn. <65 g] ve çok uzun bir açıklama " * 3
+    quote = "[Hedef Kapasite,\n örn. <200 adet] ve çok uzun bir açıklama " * 3
     ph = finding(id="F1", quote=quote, claim_type="placeholder", origin="not_checked",
                  source_refs=[], note="NOTMETNİ")
     el = finding(id="F2", quote=quote, origin="elaborated", source_refs=[], note="NOTMETNİ")
@@ -186,7 +189,7 @@ def test_unfilled_and_added_rows_are_single_line():
     rows = [line for line in body.splitlines() if line.startswith("- ")]
     assert len(rows) == 2
     assert "NOTMETNİ" not in body
-    assert all(len(r) < 120 for r in rows)
+    assert len(rows[0]) < 120
 
 
 def test_placeholder_not_in_commitments_or_red():
@@ -329,7 +332,7 @@ def placeholder_rows(out):
 
 
 def test_placeholders_grouped_per_section_with_count_total():
-    fs = [ph(1, "s.2 / 4. İş Paketleri / Tablo 1", "[Hedef Gramaj, örn. <65 g]"),
+    fs = [ph(1, "s.2 / 4. İş Paketleri / Tablo 1", "[Hedef Kapasite, örn. <200 adet]"),
           ph(2, "s.2 / 4. İş Paketleri / Tablo 1", "[Hedef Süre]"),
           ph(3, "s.3 / 4. İş Paketleri / Tablo 2", "Tutar: ____"),
           ph(4, "s.3 / 4. İş Paketleri", "[Tutar]: ____"),
@@ -338,7 +341,7 @@ def test_placeholders_grouped_per_section_with_count_total():
     out = render(report(*fs))
     assert "⬜ DOLDURULMAMIŞ ALANLAR (6)" in out
     assert placeholder_rows(out) == [
-        "- ⬜ s.2–3 / 4. İş Paketleri: 5 alan (Hedef Gramaj, Hedef Süre, Tutar ×2, Tutar (TL))",
+        "- ⬜ s.2–3 / 4. İş Paketleri: 5 alan (Hedef Kapasite, Hedef Süre, Tutar ×2, Tutar (TL))",
         "- ⬜ s.6 / 7. Bütçe: 1 alan (Toplam Bütçe (TL))",
     ]
 
@@ -374,7 +377,7 @@ def test_placeholder_group_does_not_merge_page_prefixes():
 
 
 @pytest.mark.parametrize("quote, name", [
-    ("[Hedef Gramaj, örn. <65 g]", "Hedef Gramaj"),
+    ("[Hedef Kapasite, örn. <200 adet]", "Hedef Kapasite"),
     ("[Proje Süresi: Örn. 12 Ay]", "Proje Süresi"),
     ("[Ürün (örneğin kutu)]", "Ürün"),
     ("[Fiyat, ÖR. 5]", "Fiyat"),
@@ -396,3 +399,54 @@ def test_placeholder_empty_name_falls_back_to_note_then_quote():
     f2 = ph(2, "s.1 / B", "____")
     rows = placeholder_rows(render(report(f1, f2)))
     assert rows == ["- ⬜ s.1 / A: 1 alan (Kullanıcı Sayısı)", "- ⬜ s.1 / B: 1 alan (____)"]
+
+
+# --- belgeden gelen metin raporu bozmamalı ---
+def test_quotes_cannot_break_report_structure():
+    bad = "ilk\n<!-- gizle\n\n# Sahte başlık\n\n---\n![i](http://evil.example/p.png) 2*3*4 `x`"
+    f1 = finding(id="F1", quote=bad, location="s.1\n# L", note="n\n# N", suggestion="s\n# S",
+                 correction="c\n# C", source_refs=[{"source": "a\n# A", "quote": "q\n# Q"}],
+                 origin="altered")
+    f2 = finding(id="F2", quote="sonraki bulgu", origin="fabricated", source_refs=[])
+    out = render(report(f1, f2, document="form\n# D.docx", sources=["n\n# K"]))
+    assert len([line for line in out.splitlines() if line.startswith("#")]) == 3  # başlık + 2 bölüm
+    assert out.count("\n---\n") == 1
+    assert "\\<!--" in out and "<!--" not in out.replace("\\<!--", "")
+    assert "!\\[i\\]" in out and "2\\*3\\*4" in out and "\\`x\\`" in out
+
+
+def test_plain_text_is_not_over_escaped():
+    f = finding(quote="notlar_v2.txt, 2.500 TL (%30) - 10/2027", origin="altered")
+    assert "notlar_v2.txt, 2.500 TL (%30) - 10/2027" in render(report(f))
+
+
+def test_placeholder_and_contradiction_text_is_escaped():
+    ph = finding(claim_type="placeholder", origin="not_checked", source_refs=[],
+                 quote="[<!-- Ad]", location="s.1 / <!-- B")
+    c = contradiction(a={"location": "s.2", "quote": "<!-- x"})
+    out = render(report(ph, contradictions=[c]))
+    assert "<!--" not in out.replace("\\<!--", "")
+
+
+def test_added_detail_quote_is_not_truncated():
+    quote = "Raporlar panelden indirilir, " * 5 + "SON AYRINTI"
+    f = finding(quote=quote, origin="elaborated", source_refs=[])
+    assert "SON AYRINTI" in render(report(f))
+
+
+def test_cli_writes_utf8_output_file(tmp_path):
+    src, dst = tmp_path / "f.json", tmp_path / "rapor.md"
+    src.write_text(json.dumps(report(finding(origin="fabricated", source_refs=[]))), encoding="utf-8-sig")
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), str(dst)], capture_output=True)
+    assert proc.returncode == 0
+    assert "🔴 UYDURULMUŞ" in dst.read_bytes().decode("utf-8")
+    assert "🔴 UYDURULMUŞ" in proc.stdout.decode("utf-8")
+
+
+def test_cli_refuses_to_overwrite_input(tmp_path):
+    src = tmp_path / "f.json"
+    src.write_text(json.dumps(report()), encoding="utf-8")
+    before = src.read_bytes()
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), str(src)], capture_output=True)
+    assert proc.returncode == 2
+    assert src.read_bytes() == before

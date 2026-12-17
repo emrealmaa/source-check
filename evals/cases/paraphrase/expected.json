@@ -1,0 +1,5 @@
+{
+  "must_flag": [],
+  "must_not_be_red": ["3 kişiden", "%30"],
+  "min_recall": 1.0
+}

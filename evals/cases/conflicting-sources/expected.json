@@ -1,0 +1,7 @@
+{
+  "must_flag": [
+    {"quote_contains": "4 kişiden", "origin": "altered"}
+  ],
+  "must_not_be_red": ["4 kişiden", "İzmir"],
+  "min_recall": 1.0
+}

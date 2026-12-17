@@ -1,0 +1,16 @@
+{
+  "must_flag": [
+    {"quote_contains": "25 saha ziyareti", "origin": "fabricated"},
+    {"quote_contains": "20 katılımcının en az 15'inin", "origin": "fabricated"},
+    {"quote_contains": "50 adetlik ilk partinin satışı", "origin": "fabricated"},
+    {"quote_contains": "8 bayiyle satış sözleşmesi", "origin": "fabricated"}
+  ],
+  "must_not_be_red": [
+    "3 kişiden",
+    "Ankara",
+    "Kasım 2026",
+    "2.500 TL",
+    "900.000 TL"
+  ],
+  "min_recall": 1.0
+}

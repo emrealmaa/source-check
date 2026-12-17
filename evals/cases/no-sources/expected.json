@@ -1,0 +1,6 @@
+{
+  "must_flag": [],
+  "must_not_be_red": ["85 milyon", "5 kişiden", "1.000 kullanıcı"],
+  "min_recall": 1.0,
+  "expect_sources_provided": false
+}

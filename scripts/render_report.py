@@ -1,0 +1,257 @@
+"""findings.json'dan sabit sıralı Markdown rapor basar.
+
+Kullanım: python scripts/render_report.py findings.json > rapor.md
+
+Her bulgu raporda yalnızca bir kez, öncelik sırasında ilk denk geldiği
+bölümde çıkar: Taahhütler > ⬜ > 🔴 > ↔ > 🟡 > ❌ > ❓ > ✅ > ➕ > ⚪ > 🟢
+(↔ belge içi çelişkiler findings'ten bağımsızdır; ayrı listeden basılır, bulgular
+kendi bölümünde de görünmeye devam eder. ⬜ alanları bölüm bölüm gruplanır.)
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from findings import validate  # noqa: E402
+
+SECTIONS = ("commitments", "placeholder", "fabricated", "contradictions", "altered", "false", "not_found",
+            "verified", "elaborated", "not_checked", "sourced")
+SHORT_SECTIONS = ("elaborated", "not_checked", "sourced")
+
+TEXT = {
+    "tr": {
+        "title": "KAYNAK KONTROL RAPORU — {document}",
+        "sources": "Kaynaklar: {sources}",
+        "no_sources": "(yok)",
+        "banner": "⚠️ Kaynak verilmedi: uydurma kontrolü yapılamadı, sadece web doğrulaması yapıldı.",
+        "footnote": 'Not: 🟢 "doğru" demek değil, "kaynağın var" demek.',
+        "headers": {
+            "commitments": "⚠️ TAAHHÜTLER ({n}) — göndermeden önce mutlaka bak",
+            "placeholder": "⬜ DOLDURULMAMIŞ ALANLAR ({n})",
+            "fabricated": "🔴 UYDURULMUŞ OLABİLİR ({n})",
+            "contradictions": "↔ BELGE İÇİ ÇELİŞKİLER ({n})",
+            "altered": "🟡 DEĞİŞTİRİLMİŞ ({n})",
+            "false": "❌ WEB'DE YANLIŞ ÇIKTI ({n})",
+            "not_found": "❓ DOĞRULANAMADI ({n})",
+            "verified": "✅ DOĞRULANDI ({n})",
+            "elaborated": "➕ EKLENMİŞ AYRINTILAR ({n})",
+            "not_checked": "⚪ KONTROL EDİLEMEDİ ({n})",
+            "sourced": "🟢 KAYNAKLI ({n})",
+        },
+        "source": "Kaynak",
+        "web": "Web",
+        "correction": "Doğrusu",
+        "suggestion": "Öneri",
+        "field_one": "alan",
+        "field_many": "alan",
+    },
+    "en": {
+        "title": "SOURCE CHECK REPORT — {document}",
+        "sources": "Sources: {sources}",
+        "no_sources": "(none)",
+        "banner": "⚠️ No sources provided: fabrication check skipped, web verification only.",
+        "footnote": 'Note: 🟢 means "you have a source for it", not "it is true".',
+        "headers": {
+            "commitments": "⚠️ COMMITMENTS ({n}) — review before you send",
+            "placeholder": "⬜ UNFILLED FIELDS ({n})",
+            "fabricated": "🔴 POSSIBLY FABRICATED ({n})",
+            "contradictions": "↔ INTERNAL CONTRADICTIONS ({n})",
+            "altered": "🟡 ALTERED ({n})",
+            "false": "❌ FALSE (WEB CHECK) ({n})",
+            "not_found": "❓ NOT VERIFIED ({n})",
+            "verified": "✅ VERIFIED ({n})",
+            "elaborated": "➕ ADDED DETAILS ({n})",
+            "not_checked": "⚪ NOT CHECKED ({n})",
+            "sourced": "🟢 SOURCED ({n})",
+        },
+        "source": "Source",
+        "web": "Web",
+        "correction": "Correction",
+        "suggestion": "Suggestion",
+        "field_one": "field",
+        "field_many": "fields",
+    },
+}
+
+ORIGIN_MARK = {"fabricated": "🔴", "altered": "🟡", "sourced": "🟢", "elaborated": "➕",
+               "not_checked": ""}
+WORLD_MARK = {None: "", "false": "❌", "not_found": "❓", "verified": "✅"}
+SHORT_QUOTE = 60
+
+
+def _section(f: dict) -> str:
+    if f["claim_type"] == "commitment":
+        return "commitments"
+    if f["claim_type"] == "placeholder":
+        return "placeholder"
+    if f["origin"] in ("fabricated", "altered"):
+        return f["origin"]
+    if f["world"] is not None:
+        return f["world"]
+    return f["origin"]  # elaborated, sourced ya da not_checked
+
+
+def _marks(f: dict) -> str:
+    if f["claim_type"] == "placeholder":
+        return "⬜"
+    return (ORIGIN_MARK[f["origin"]] + WORLD_MARK[f["world"]]) or "⚪"
+
+
+def _short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= SHORT_QUOTE else text[:SHORT_QUOTE].rstrip() + "…"
+
+
+def _detail_row(f: dict, t: dict) -> list[str]:
+    lines = [f'- {_marks(f)} **{f["location"]}** — "{f["quote"]}"']
+    for ref in f["source_refs"] or []:
+        lines.append(f'  - {t["source"]}: {ref["source"]}: "{ref["quote"]}"')
+    if f["web_sources"]:
+        lines.append(f'  - {t["web"]}: ' + ", ".join(f["web_sources"]))
+    if f["correction"]:
+        lines.append(f'  - {t["correction"]}: {f["correction"]}')
+    if f["note"]:
+        lines.append(f'  - {f["note"]}')
+    if f["suggestion"]:
+        lines.append(f'  - {t["suggestion"]}: {f["suggestion"]}')
+    return lines
+
+
+def _short_row(f: dict) -> list[str]:
+    return [f'- {_marks(f)} {f["location"]} — "{_short(f["quote"])}"']
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _contradiction_row(c: dict) -> list[str]:
+    a, b = c["a"], c["b"]
+    lines = [f'- ↔ **{_flat(a["location"])}** — "{_flat(a["quote"])}" ↔ '
+             f'**{_flat(b["location"])}** — "{_flat(b["quote"])}"']
+    if c["note"].strip():
+        lines.append(f'  - {_flat(c["note"])}')
+    return lines
+
+
+PAGE_PART = re.compile(r"^([sp])\.\s*(\d+)$", re.IGNORECASE)
+EXAMPLE_MARK = re.compile(r"(?<!\w)(?:örneğin|örn|ör|e\.g|ex)(?!\w)\.?", re.IGNORECASE)
+
+
+def _field_name(f: dict) -> str:
+    """Placeholder bulgusunun quote'undan kısa alan adını türetir."""
+    quote = _flat(f["quote"])
+    name = quote.replace("[", "").replace("]", "")
+    name = re.sub(r"_+|\.{2,}", " ", name)
+    if (m := EXAMPLE_MARK.search(name)):
+        name = name[:m.start()]
+    name = name.strip(" ,:;")
+    # yalnızca eşleşmemiş parantezleri at; "(TL)" gibi anlamlı kapanışa dokunma
+    while name.endswith("(") or name.startswith(")") or (
+            name.endswith(")") and name.count(")") > name.count("(")):
+        name = name[:-1] if name.endswith(("(", ")")) else name[1:]
+        name = name.strip(" ,:;")
+    while name.startswith("(") and name.count("(") > name.count(")"):
+        name = name[1:].strip(" ,:;")
+    return name or _flat(f["note"]) or quote
+
+
+def _group_key(location: str) -> tuple:
+    """(sayfa öneki, bölüm, sayfa) — sayfa yalnızca bölümsüz konumda anahtara girer."""
+    parts = [p.strip() for p in location.split(" / ")]
+    m = PAGE_PART.match(parts[0])
+    page, rest = (int(m.group(2)), parts[1:]) if m else (None, parts)
+    prefix = m.group(1).lower() if m else None
+    section = rest[0] if rest else None
+    return (prefix, section, page if section is None else None), page
+
+
+def _page_label(prefix: str, pages: list[int]) -> str:
+    runs: list[list[int]] = []
+    for p in sorted(set(pages)):
+        if runs and p == runs[-1][-1] + 1:
+            runs[-1].append(p)
+        else:
+            runs.append([p])
+    return f"{prefix}." + ", ".join(
+        str(r[0]) if len(r) == 1 else f"{r[0]}–{r[-1]}" for r in runs)
+
+
+def _placeholder_rows(items: list[dict], t: dict) -> list[str]:
+    groups: dict[tuple, dict] = {}
+    for f in items:
+        key, page = _group_key(f["location"])
+        g = groups.setdefault(key, {"pages": [], "names": {}})
+        if page is not None:
+            g["pages"].append(page)
+        name = _field_name(f)
+        g["names"][name] = g["names"].get(name, 0) + 1
+
+    rows = []
+    for (prefix, section, _), g in groups.items():
+        label = _page_label(prefix, g["pages"]) if g["pages"] else ""
+        if section:
+            label = f"{label} / {section}" if label else section
+        total = sum(g["names"].values())
+        word = t["field_one"] if total == 1 else t["field_many"]
+        names = ", ".join(n if c == 1 else f"{n} ×{c}" for n, c in g["names"].items())
+        rows.append(f"- ⬜ {label}: {total} {word} ({names})")
+    return rows
+
+
+def render(report: dict) -> str:
+    errors = validate(report)
+    if errors:
+        raise ValueError("Geçersiz findings: " + "; ".join(errors))
+
+    t = TEXT[report["language"]]
+    grouped: dict[str, list[dict]] = {name: [] for name in SECTIONS}
+    for f in report["findings"]:
+        grouped[_section(f)].append(f)
+
+    sources = ", ".join(report["sources"]) or t["no_sources"]
+    out = [f'# {t["title"].format(document=report["document"])}', "",
+           t["sources"].format(sources=sources), ""]
+    if not report["sources_provided"]:
+        out += [f'> {t["banner"]}', ""]
+
+    grouped["contradictions"] = report["contradictions"]
+    for name in SECTIONS:
+        items = grouped[name]
+        if not items:
+            continue
+        out += [f'## {t["headers"][name].format(n=len(items))}', ""]
+        if name == "placeholder":
+            out += _placeholder_rows(items, t)
+        elif name == "contradictions":
+            for c in items:
+                out += _contradiction_row(c)
+        else:
+            for f in items:
+                out += _short_row(f) if name in SHORT_SECTIONS else _detail_row(f, t)
+        out.append("")
+
+    out += ["---", "", t["footnote"], ""]
+    return "\n".join(out)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2:
+        print("Kullanım: python scripts/render_report.py findings.json", file=sys.stderr)
+        return 2
+    sys.stdout.reconfigure(encoding="utf-8")
+    with open(argv[1], encoding="utf-8") as fh:
+        report = json.load(fh)
+    try:
+        print(render(report), end="")
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

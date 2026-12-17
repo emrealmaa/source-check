@@ -1,0 +1,101 @@
+# source-check
+
+**AI'ın belgene senin haberin olmadan eklediği şeyleri bulur, içindeki bilgileri de internetten doğrular.**
+
+[English README](README.md)
+
+Hibe başvurusu, rapor, CV gibi AI yardımıyla yazılmış belgeler için bir Claude skill'i. Belgedeki her somut iddiayı senin kaynaklarınla karşılaştırır ve rapor verir. Belgeye dokunmaz.
+
+## Neden
+
+Bir destek başvurusu doldurulurken AI, başvuranın hiç söylemediği taahhütler yazdı. Resmi bir formda bunlar senden beklenebilecek sözlerdir.
+
+**Notlarında yazan:**
+
+> Kilometre taşlarını henüz netleştirmedik, sonra konuşacağız.
+
+**AI'ın belgeye yazdığı:**
+
+> 03/2028'e kadar 25 saha ziyareti ve en az 6 kurumdan ön sipariş.
+
+**source-check raporu:**
+
+![Dört uydurma taahhüdün kırmızı işaretlendiği rapor](docs/demo.png)
+
+Bu rapor [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek) klasöründeki sentetik test vakasından. Rapor belgenin dilinde yazılır (Türkçe ya da İngilizce).
+
+## İşaretler
+
+| İşaret | Anlamı |
+|---|---|
+| ⚠️ | Taahhütler, her zaman en üstte |
+| ⬜ | Doldurulmamış şablon alanı |
+| 🔴 | Uydurulmuş olabilir: kaynaklarında yok |
+| ↔ | Belgenin iki yeri birbiriyle çelişiyor |
+| 🟡 | Değiştirilmiş: kaynağında farklı ya da daha az kesin |
+| ❌ ❓ ✅ | Web kontrolü: yanlış, doğrulanamadı, doğrulandı (her zaman linkli) |
+| ➕ | Kaynaklarında konusu geçmeyen ek ayrıntı |
+| ⚪ | Kontrol edilemedi, ör. kaynak vermediğin için |
+| 🟢 | Kaynaklı |
+
+**🟢 "doğru" demek değil,** "kaynağın var" demek. Notun yanlışsa belge de yanlıştır.
+
+## Kurulum
+
+### Claude Code
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/emrealmaa/source-check "$HOME\.claude\skills\source-check"
+py -m pip install python-docx pypdf
+```
+
+macOS / Linux:
+
+```bash
+git clone https://github.com/emrealmaa/source-check ~/.claude/skills/source-check
+python3 -m pip install python-docx pypdf
+```
+
+İki Python paketi yalnızca `.docx` ve `.pdf` okumak için gerekir. Skill görünmezse `/reload-skills` çalıştır.
+
+### claude.ai
+
+1. **Settings > Capabilities** altında kod çalıştırmayı aç.
+2. [Son sürümden](https://github.com/emrealmaa/source-check/releases/latest) `source-check.zip` dosyasını indir.
+3. **Plugins > Add > Upload plugin** yolundan ZIP'i yükle. Kenar çubuğunda hâlâ **Customize** görünüyorsa **Customize > Skills > + > Create skill > Upload a skill** yolunu kullan.
+
+## Kullanım
+
+Claude'a belgeyi ve belgeyi neye dayanarak yazdığını ver, sonra sor:
+
+- "basvuru.docx'i AI'a yazdırdım, notlarımda olmayan bir şey eklemiş mi? Notlarım notlar.txt."
+- "Göndermeden önce bu raporu kontrol et."
+
+Notlar, eski belgeler, e-postalar ve o anki sohbet kaynak sayılır. Hiç kaynak vermezsen sadece web kontrolü yapar ve bunu raporda belirtir.
+
+`.docx`, `.pdf`, `.md`, `.txt` ve yapıştırılmış metni okur. Metin katmanı olmayan taranmış PDF'ler desteklenmez.
+
+## Yapmadıkları
+
+- Metni yeniden yazmaz, düzeltmez, üslubunu değiştirmez
+- Yazım ve dilbilgisi kontrolü yapmaz
+- İçeriğin iyi olup olmadığını puanlamaz
+- Kaynak vermediysen hiçbir şeye "uydurma" demez
+
+Kontrolü bir AI modeli yapar; gözden kaçırabilir ve sonuçlar koşudan koşuya değişebilir. Belgeyi göndermeden önce işaretlenen yerleri kendin oku.
+
+## Geliştirme
+
+```powershell
+py -m pip install -r requirements.txt
+py -m pytest
+py evals/score.py evals/cases/<vaka> <findings.json>
+```
+
+`evals/cases` altında beklenen sonuçlarıyla dört sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
+
+## Lisans
+
+[MIT](LICENSE)

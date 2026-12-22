@@ -275,3 +275,11 @@ def test_build_html_rejects_invalid_report():
     import pytest
     with pytest.raises(ValueError):
         build_html(report(finding(origin="sourced", source_refs=[])))
+
+
+def test_narrow_layout_notes_do_not_overflow_side():
+    # Dar ekranda .side yüksekliği auto; .notes flex-basis 0 kalırsa kartlar panelden taşar (#15).
+    css = (Path(__file__).resolve().parent.parent / "assets" / "report.css").read_text(encoding="utf-8")
+    narrow = css[css.index("@media (max-width:899px)"):]
+    narrow = narrow[: narrow.index("\n}\n")]
+    assert ".notes{flex:none" in narrow.replace(" ", "")

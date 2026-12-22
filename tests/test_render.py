@@ -450,3 +450,31 @@ def test_cli_refuses_to_overwrite_input(tmp_path):
     proc = subprocess.run([sys.executable, str(SCRIPT), str(src), str(src)], capture_output=True)
     assert proc.returncode == 2
     assert src.read_bytes() == before
+
+
+def test_cli_writes_html(tmp_path):
+    rep = report(finding(origin="fabricated", source_refs=[], quote="ekip 3 kişi",
+                         nearest={"source": "notlarim.txt", "quote": "yok böyle", "change": "c"}))
+    src, html_out, txt, note = (tmp_path / n for n in ("f.json", "rapor.html", "belge.txt", "notlarim.txt"))
+    src.write_text(json.dumps(rep), encoding="utf-8")
+    txt.write_text("bizde ekip 3 kişi var", encoding="utf-8")
+    note.write_text("başka bir şey", encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), "--text", str(txt),
+                           "--html", str(html_out), "--sources", str(note)], capture_output=True)
+    assert proc.returncode == 0
+    assert "UYARI: nearest_not_in_source: F1" in proc.stderr.decode("utf-8")
+    page = html_out.read_bytes().decode("utf-8")
+    assert page.startswith("<!DOCTYPE html>") or page.lstrip().lower().startswith("<!doctype html")
+    assert "bizde ekip 3 kişi var" in page
+    assert "🔴 UYDURULMUŞ" in proc.stdout.decode("utf-8")  # Markdown yine stdout'a yazılır
+
+
+def test_cli_without_html_flag_unchanged(tmp_path):
+    rep = report(finding(origin="fabricated", source_refs=[]))
+    src, md = tmp_path / "f.json", tmp_path / "rapor.md"
+    src.write_text(json.dumps(rep), encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), str(md)], capture_output=True)
+    assert proc.returncode == 0
+    assert proc.stdout.decode("utf-8").replace("\r\n", "\n") == render(rep)
+    assert md.read_bytes().decode("utf-8") == render(rep)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["f.json", "rapor.md"]

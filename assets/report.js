@@ -12,6 +12,9 @@
   D.kind_order.forEach(function (k, i) { RANK[k] = i; });
   var CHECK = {};
   D.check_ids.forEach(function (id) { CHECK[id] = true; });
+  // filtre yalnızca 🟢 ve ⚪ işaretleri soldurur (spec §6.5); çelişki hiç soluklaşmaz
+  var QUIET = { sourced: true, not_checked: true };
+  function quiet(id) { return !!(D.findings[id] && QUIET[D.findings[id].kind]); }
   var STYLE = { sourced: 'under', verified: 'tickline', altered: 'circle', fabricated: 'loop', false: 'wave',
     not_found: 'dash', not_checked: 'dash', elaborated: 'dot', placeholder: 'box', contradiction: 'double' };
   var GLYPH = { sourced: 'check', verified: 'check', altered: 'ask', fabricated: 'cross', false: 'cross',
@@ -98,8 +101,8 @@
     }
     D.spans.forEach(function (s, i) {
       plain(pos, s.start);
-      var e = el('span', 'c', t.slice(s.start, s.end));
-      var kind = s.kind, calm = !s.ids.some(function (id) { return CHECK[id]; });
+      var e = el('span', 'c k-' + s.kind, t.slice(s.start, s.end));   // k-*: yazdırmadaki CSS işareti
+      var kind = s.kind, calm = s.ids.every(quiet);
       if (calm) e.classList.add('calm');
       e.tabIndex = 0;
       e.setAttribute('role', 'button');
@@ -107,7 +110,7 @@
         ': ' + short(t.slice(s.start, s.end), 80));
       e.dataset.i = i;
       box.appendChild(e);
-      marks.push({ el: e, span: s, kind: kind, calm: calm });
+      marks.push({ el: e, span: s, kind: kind, calm: calm, need: s.ids.some(function (id) { return CHECK[id]; }) });
       s.ids.forEach(function (id) { (markOf[id] = markOf[id] || []).push(i); });
       pos = s.end;
     });
@@ -424,7 +427,7 @@
   /* ---------- bölüm listesi ---------- */
   function rowFor(id) {
     var f = D.findings[id], c = f ? null : contra(id);
-    var btn = el('button', 'row' + (CHECK[id] ? '' : ' calm'));
+    var btn = el('button', 'row' + (quiet(id) ? ' calm' : ''));
     btn.type = 'button';
     btn.appendChild(el('span', 'm', f ? f.marks : '↔'));
     btn.appendChild(el('span', 'loc', f ? f.location : c.a.location + ' ↔ ' + c.b.location));
@@ -462,6 +465,7 @@
     state.intro = false;
     state.timers.forEach(clearTimeout);
     state.timers = [];
+    countRing(0);                  // yarıda kesilen açılış halkayı 0'da bırakmasın
     $('sum').style.opacity = '';
     drawWires(false);
   }
@@ -489,7 +493,7 @@
     layout();
     var seen = onScreen();
     // dar ekranda kart alttan açılan bir paneldir; kendiliğinden açılıp metni örtmesin
-    var firstCheck = NARROW.matches ? undefined : seen.filter(function (i) { return !marks[i].calm; })
+    var firstCheck = NARROW.matches ? undefined : seen.filter(function (i) { return marks[i].need; })
       .sort(function (a, b) { return RANK[marks[a].kind] - RANK[marks[b].kind] || a - b; })[0];
     if (REDUCE) {
       countRing(0);

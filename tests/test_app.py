@@ -739,3 +739,28 @@ def test_drop_zone_dragover_does_not_reach_document():
     start = js.index('zone.addEventListener("dragover"')
     handler = js[start: js.index("});", start)]
     assert "e.stopPropagation()" in handler
+
+
+# ---------------------------------------------------------------- #10 küçük sorunlar
+
+def _put_raw(client, path, body):
+    """Gövdeyi tamamen gönderir (erken red sonrası bağlantı sıfırlanmamalı)."""
+    conn = http.client.HTTPConnection("127.0.0.1", client.port, timeout=10)
+    try:
+        conn.request("PUT", path, body=body, headers={
+            "Host": f"127.0.0.1:{client.port}", "Cookie": f"{app.COOKIE}={client.key}"})
+        resp = conn.getresponse()
+        data = resp.read()
+        return resp.status, json.loads(data) if data else None
+    finally:
+        conn.close()
+
+
+def test_early_reject_with_body_returns_clean_error(client):
+    jid = client.new_job()
+    body = b"x" * (900 * 1024)
+    for _ in range(10):
+        status, data = _put_raw(client, f"/api/jobs/{jid}/files?role=doc&name=x.exe", body)
+        assert status == 400 and "Desteklenmeyen" in data["error"]
+        status, data = _put_raw(client, f"/api/jobs/{jid}/files?role=evil&name=a.md", body)
+        assert status == 400

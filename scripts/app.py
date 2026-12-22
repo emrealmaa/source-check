@@ -32,6 +32,8 @@ ALLOWED_EXT = {".docx", ".pdf", ".md", ".txt"}
 MAX_BYTES = 25 * 1024 * 1024
 MAX_SOURCES = 20
 MAX_NAME = 120
+DRAIN_CAP = 1024 * 1024  # erken reddedilen isteğin okunup atılacak en çok gövdesi
+DRAIN_TIMEOUT = 2.0
 COOKIE = "sc_key"
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; "
@@ -157,8 +159,40 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # --- yanıt yardımcıları ---
+    def _drain(self) -> None:
+        """Okunmamış istek gövdesini (sınırlı) okuyup atar.
+
+        Gövde okunmadan yanıt verip bağlantıyı kapatmak istemcide bağlantı sıfırlanmasına
+        (RST) yol açar ve 400/413 yanıtı görünmez. Küçük gövde okunup atılır. DRAIN_CAP'ten
+        büyükse gövde okunmaz (dev yükü boşuna çekmeyiz), yanıt `Connection: close` ile
+        gider; tarayıcı bu durumda yine sıfırlanma görebilir, bu yüzden arayüz boyutu
+        gönderimden önce kendisi denetler.
+        """
+        if getattr(self, "_body_done", True):
+            return
+        self._body_done = True
+        raw = self.headers.get("Content-Length")
+        if raw is None or not raw.isdigit():
+            return
+        n = int(raw)
+        if n > DRAIN_CAP:
+            self.close_connection = True
+            return
+        try:
+            self.connection.settimeout(DRAIN_TIMEOUT)
+            while n > 0:
+                chunk = self.rfile.read(min(n, 64 * 1024))
+                if not chunk:
+                    break
+                n -= len(chunk)
+        except OSError:
+            self.close_connection = True
+
     def _send(self, status: int, body: bytes, ctype: str, extra: dict | None = None, csp: bool = False):
+        self._drain()
         self.send_response(status)
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -195,6 +229,7 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _dispatch(self, method: str) -> None:
+        self._body_done = method not in ("POST", "PUT")  # gövde beklenen istekler
         parts = urlsplit(self.path)
         query = parse_qs(parts.query)
         auth = self._authorized(query)
@@ -322,6 +357,7 @@ class Handler(BaseHTTPRequestHandler):
         if n > limit:
             self._err(413, "Dosya çok büyük (en fazla 25 MB)")
             return None
+        self._body_done = True
         return self.rfile.read(n)
 
     def _check_editable(self, job: Job) -> bool:

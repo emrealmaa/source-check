@@ -784,3 +784,22 @@ def test_job_slot_frees_when_terminal_state_saved(client, monkeypatch):
     client.put_text(second)
     assert client.start(second)[0] == 200
     client.wait(second)
+
+
+def test_origin_foreign_rejected(client):
+    jid = client.new_job()
+    status, _, _ = client.request("POST", "/api/jobs", headers={"Origin": "http://evil.example"})
+    assert status == 403
+    status, _, _ = client.request("PUT", f"/api/jobs/{jid}/text", b"x", headers={"Origin": "null"})
+    assert status == 403
+    own = f"http://127.0.0.1:{client.port}"
+    assert client.request("POST", "/api/jobs", headers={"Origin": own})[0] == 200
+    assert client.request("POST", "/api/jobs", headers={"Origin": f"http://localhost:{client.port}"})[0] == 200
+    assert client.request("POST", "/api/jobs")[0] == 200  # Origin yok: serbest
+    assert client.request("GET", "/api/runs", headers={"Origin": "http://evil.example"})[0] == 200
+
+
+def test_html_csp_has_frame_ancestors(client):
+    status, headers, _ = client.request("GET", "/")
+    assert "frame-ancestors 'self'" in headers["Content-Security-Policy"]
+    assert headers["Content-Security-Policy"] == app.CSP

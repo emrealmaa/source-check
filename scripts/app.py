@@ -4,7 +4,8 @@ Kullanım: python scripts/app.py
 
 Yalnızca 127.0.0.1'e bağlanır. Açılışta rastgele bir anahtar üretilir; adres
 `?key=` ile açılır, anahtar çereze yazılır. Her istekte çerez ve Host başlığı
-denetlenir, tutmazsa 403 (DNS rebinding / CSRF koruması).
+denetlenir, tutmazsa 403 (DNS rebinding / CSRF koruması). Durum değiştiren isteklerde
+Origin başlığı varsa kendi adresimiz olmalı.
 Bu dosya sunucuyu ve yüklemeyi içerir; kontrolü çalıştırma (`start`, `cancel`)
 `app_runner.py`'dedir.
 """
@@ -37,7 +38,7 @@ DRAIN_TIMEOUT = 2.0
 COOKIE = "sc_key"
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; "
-       "font-src 'self' data:; img-src 'self' data:; frame-src 'self'")
+       "font-src 'self' data:; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'")
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -228,10 +229,20 @@ class Handler(BaseHTTPRequestHandler):
             return "redirect"
         return False
 
+    def _origin_ok(self) -> bool:
+        """Durum değiştiren isteklerde Origin varsa kendi adresimiz olmalı (başka sitenin formu/fetch'i)."""
+        origin = self.headers.get("Origin")
+        if origin is None:  # curl, testler
+            return True
+        port = self.server.server_address[1]
+        return origin in (f"http://127.0.0.1:{port}", f"http://localhost:{port}")
+
     def _dispatch(self, method: str) -> None:
         self._body_done = method not in ("POST", "PUT")  # gövde beklenen istekler
         parts = urlsplit(self.path)
         query = parse_qs(parts.query)
+        if self.command not in ("GET", "HEAD") and not self._origin_ok():
+            return self._err(403, "Erişim reddedildi")
         auth = self._authorized(query)
         if not auth:
             return self._err(403, "Erişim reddedildi")

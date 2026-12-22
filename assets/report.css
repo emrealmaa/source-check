@@ -164,11 +164,11 @@ svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;o
   .c.k-verified{text-decoration-line:underline;text-decoration-color:var(--g)}
   .c.k-altered{border:1.5px solid var(--y);border-radius:10px;padding:0 3px}
   .c.k-fabricated{border:2px solid var(--r);border-radius:10px;padding:0 3px}
-  .c.k-false{text-decoration:underline wavy var(--r)}
-  .c.k-not_found,.c.k-not_checked{text-decoration:underline dashed var(--q)}
-  .c.k-elaborated{text-decoration:underline dotted var(--q);text-decoration-thickness:2px}
+  .c.k-false{text-decoration-line:underline;text-decoration-style:wavy;text-decoration-color:var(--r)}
+  .c.k-not_found,.c.k-not_checked{text-decoration-line:underline;text-decoration-style:dashed;text-decoration-color:var(--q)}
+  .c.k-elaborated{text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:var(--q);text-decoration-thickness:2px}
   .c.k-placeholder{border:1.5px solid var(--q);border-radius:2px;padding:0 2px}
-  .c.k-contradiction{text-decoration:underline double var(--b)}
+  .c.k-contradiction{text-decoration-line:underline;text-decoration-style:double;text-decoration-color:var(--b)}
   .c::after{font:700 12px/1 system-ui,"Segoe UI",sans-serif;vertical-align:super;margin-left:2px}
   .c.k-sourced::after,.c.k-verified::after{content:"✓";color:var(--g)}
   .c.k-altered::after{content:"?";color:var(--y-text)}

@@ -312,3 +312,13 @@ def test_check_sources_unqualified_files_unchanged():
     _, warnings, lines = check_sources(report(_ref("C:\\x\\notlarim.txt", "3 kişiyiz")),
                                        {"notlarim.txt": "biz 3 kişiyiz"})
     assert warnings == [] and lines == {"F1:0": 1}
+
+
+def test_print_css_decoration_shorthand_does_not_reset_thickness():
+    css = (ASSETS / "report.css").read_text(encoding="utf-8")
+    block = css[css.index("@media print"):]
+    # "text-decoration:" kısaltması kalınlığı sıfırlar; .c'deki 1.5px ezilir, kesikli/dalgalı çizgi incelir
+    assert not re.search(r"\.c\.k-[^{]*\{[^}]*text-decoration:", block)
+    for kind, style in (("false", "wavy"), ("not_found", "dashed"), ("contradiction", "double")):
+        rule = re.search(r"\.c\.k-%s[^{]*\{([^}]*)\}" % kind, block).group(1)
+        assert f"text-decoration-style:{style}" in rule

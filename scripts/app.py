@@ -263,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
     def _report(self, job_id: str, name: str, query: dict) -> None:
         job = find_job(job_id)
         f = job.dir / name if job else None
-        if not f or not f.is_file():
+        if not job or job.state != "done" or not f.is_file():  # hatalı işte Claude'un yazdığı dosya sunulmaz
             return self._err(404, "Rapor bulunamadı")
         ctype = CONTENT_TYPES[".html"] if name.endswith(".html") else "text/markdown; charset=utf-8"
         extra = {"Content-Disposition": f'attachment; filename="{name}"'} if query.get("download") == ["1"] else None
@@ -385,7 +385,15 @@ def make_server(port: int = 0) -> tuple[ThreadingHTTPServer, str]:
     return server, f"http://127.0.0.1:{server.server_address[1]}/?key={server.key}"
 
 
+def _utf8_stdio(*streams) -> None:
+    """cp1252 ya da yönlendirilmiş çıktıda 'ı' gibi harfler çökertmesin (diğer betikler de yapar)."""
+    for stream in streams:
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _utf8_stdio(sys.stdout, sys.stderr)
     server, url = make_server()
     print(f"Kaynak Kontrol açıldı: {url}\nKapatmak için Ctrl+C.")
     try:

@@ -109,6 +109,7 @@ It opens in your browser. Drop in the document and your sources, press the butto
 - **Cost and time:** each check uses your own Claude usage and usually takes under a few minutes.
 - **What Claude may do in the background:** read and write files inside that check's folder and search the web. It cannot run commands, open other files or use your connected accounts.
 - **Limits:** one document and up to 20 sources, 25 MB per file, `.docx`, `.pdf`, `.md` or `.txt`. A scanned PDF without a text layer is rejected before Claude runs.
+- **Web checks:** to verify facts, Claude sends short pieces of your document to web search and page fetch. A document with hidden instructions could try to make Claude send source content to a website. Check only documents you trust, or use the Claude chat skill without web access.
 
 ## What it doesn't do
 

@@ -100,9 +100,11 @@ def build_prompt(job) -> str:
     ]
     sources = [] if job.no_sources else _readable_sources(job)
     if sources:
-        lines.append("Kaynakların metni kaynak-metin/ klasöründe, her kaynak için <özgün ad>.txt: "
-                     + ", ".join(sources) + ". findings.json'da sources ve source_refs içinde "
-                     "özgün adları (.txt eklemeden) kullan.")
+        lines.append("Kaynakların okunacak metinleri şu dosyalardadır (kaynaklar/ klasöründeki özgün "
+                     "dosyaları okuma, .docx/.pdf ikilidir):")
+        lines += [f"- kaynak-metin/{n}.txt (özgün adı: {n})" for n in sources]
+        lines.append("findings.json'da sources ve source_refs içinde yalnızca özgün adı (örn. "
+                     f"{sources[0]}) kullan, .txt ekleme.")
     else:
         lines.append("Kaynak yok: kullanıcı kaynak vermedi. Kaynak yok, sorma, isteme; "
                      "sources_provided false ve sources [] ile devam et, yalnızca web doğrulaması yap.")
@@ -524,6 +526,8 @@ def run_job(job) -> None:
     timer.daemon = True
     timer.start()
     try:
+        for stale in ("report.html", "report.md"):  # önceki/Claude'un bıraktığı rapor kalmasın
+            (job.dir / stale).unlink(missing_ok=True)
         text = _extract(job)
         if text is None or _stopped(job):
             return

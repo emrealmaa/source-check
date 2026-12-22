@@ -673,3 +673,49 @@ def test_runs_list_headline(client):
     assert runs[jid]["state"] == "done" and runs[jid]["has_report"] is True
     assert runs[jid]["doc_name"] == "belge.md"
     assert runs[idle]["has_report"] is False and runs[idle]["headline"] is None
+
+
+# ---------------------------------------------------------------- son inceleme düzeltmeleri
+
+def test_utf8_stdio_survives_cp1252():
+    import io
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252")
+    with pytest.raises(UnicodeEncodeError):
+        stream.write("Kaynak Kontrol açıldı")
+    app._utf8_stdio(stream)
+    stream.write("Kaynak Kontrol açıldı")
+    stream.flush()
+    assert "açıldı".encode("utf-8") in raw.getvalue()
+
+
+def test_build_prompt_lists_exact_readable_paths(tmp_path):
+    prompt = build_prompt(_job(tmp_path, sources=["eski başvuru.docx", "notlarim.txt"]))
+    assert "kaynak-metin/eski başvuru.docx.txt" in prompt
+    assert "kaynak-metin/notlarim.txt.txt" in prompt
+    assert "özgün ad" in prompt and "kaynaklar/" in prompt
+    assert "source_refs" in prompt
+
+
+def test_report_not_served_when_job_failed(client, monkeypatch):
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "no_findings")
+    jid, data = run_job(client)
+    assert data["state"] == "error"
+    job_dir = app.runs_root() / jid
+    (job_dir / "report.html").write_text("<script>x</script>", encoding="utf-8")
+    (job_dir / "report.md").write_text("x", encoding="utf-8")
+    assert client.request("GET", f"/runs/{jid}/report.html")[0] == 404
+    assert client.request("GET", f"/runs/{jid}/report.md")[0] == 404
+
+
+def test_stale_report_removed_at_job_start(client, monkeypatch):
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "no_findings")
+    jid = client.new_job()
+    assert client.put_text(jid)[0] == 200
+    job_dir = app.runs_root() / jid
+    (job_dir / "report.html").write_text("eski", encoding="utf-8")
+    (job_dir / "report.md").write_text("eski", encoding="utf-8")
+    assert client.start(jid)[0] == 200
+    client.wait(jid)
+    assert not (job_dir / "report.html").exists()
+    assert not (job_dir / "report.md").exists()

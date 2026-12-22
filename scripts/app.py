@@ -192,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._body_done = True
         raw = self.headers.get("Content-Length")
-        if raw is None or not raw.isdigit():
+        if raw is None or not (raw.isascii() and raw.isdigit()):
             return
         n = int(raw)
         if n > DRAIN_CAP:
@@ -380,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
     def _read_body(self, limit: int) -> bytes | None:
         """Gövdeyi okur; Content-Length yoksa 411, limit aşılırsa 413 yanıtlar ve None döner."""
         raw = self.headers.get("Content-Length")
-        if raw is None or not raw.isdigit():
+        if raw is None or not (raw.isascii() and raw.isdigit()):
             self._err(411, "Content-Length gerekli")
             return None
         n = int(raw)

@@ -892,3 +892,19 @@ def test_duplicate_source_names_deduped(client):
     assert client.put_file(jid, "source", "a|.md", b"uc")[1]["name"] == "a_ (3).md"
     folder = app.runs_root() / jid / "kaynaklar"
     assert sorted(p.name for p in folder.iterdir()) == ["a_ (2).md", "a_ (3).md", "a_.md"]
+
+
+def test_non_ascii_digit_content_length_does_not_crash(client):
+    # "²" (Latin-1 0xB2) str.isdigit() için True ama int() ValueError verir
+    for cookie in (True, False):  # False: 403 yolu (gövde okunmadan reddedilir)
+        conn = http.client.HTTPConnection("127.0.0.1", client.port, timeout=10)
+        try:
+            conn.putrequest("PUT", "/api/jobs/x/text", skip_host=True)
+            conn.putheader("Host", f"127.0.0.1:{client.port}")
+            if cookie:
+                conn.putheader("Cookie", f"{app.COOKIE}={client.key}")
+            conn.putheader("Content-Length", "\xb2")
+            conn.endheaders()
+            assert conn.getresponse().status in (403, 404, 411)
+        finally:
+            conn.close()

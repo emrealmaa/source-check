@@ -322,3 +322,21 @@ def test_print_css_decoration_shorthand_does_not_reset_thickness():
     for kind, style in (("false", "wavy"), ("not_found", "dashed"), ("contradiction", "double")):
         rule = re.search(r"\.c\.k-%s[^{]*\{([^}]*)\}" % kind, block).group(1)
         assert f"text-decoration-style:{style}" in rule
+
+
+# ---------------------------------------------------------------- yer tutucu etiket sanılmasın (#10)
+
+def test_lone_placeholder_line_is_not_a_section_label():
+    ph = finding(id="F1", quote="[Şirket Adı]", claim_type="placeholder", origin="not_checked", source_refs=[])
+    data = embedded(build_html(report(ph), "[s.1 | Giriş]\n[Şirket Adı]\nmetin"))
+    # JS yalnızca satır başı-sonu [..] olanları bölüm etiketi sayar; yer tutucu metni hariç tutulur
+    assert data["not_labels"] == ["Şirket Adı"]
+
+
+def test_not_labels_empty_without_placeholders():
+    assert embedded(build_html(report(finding()), "metin"))["not_labels"] == []
+
+
+def test_js_skips_labels_listed_in_not_labels():
+    js = (ASSETS / "report.js").read_text(encoding="utf-8")
+    assert "D.not_labels" in js

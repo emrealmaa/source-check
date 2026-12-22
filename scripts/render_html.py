@@ -404,6 +404,17 @@ def _finding_data(f: dict, check: set[str], drop: set[str], lines: dict[str, int
     return d
 
 
+def _not_labels(report: dict) -> list[str]:
+    """Yer tutucu bulgularındaki "[...]" iç metinleri. Satırda tek başına duran "[Şirket Adı]"
+    bölüm etiketi ("[s.2 | Başlık]") gibi görünür; JS bunları etiket saymasın diye listelenir."""
+    found: dict[str, None] = {}
+    for f in report["findings"]:
+        if f["claim_type"] == "placeholder":
+            for m in re.finditer(r"\[([^\[\]\n]{1,160})\]", f["quote"]):
+                found[m.group(1)] = None
+    return list(found)
+
+
 def _generated(lang: str) -> str:
     today = datetime.date.today()
     return today.strftime("%d.%m.%Y") if lang == "tr" else today.isoformat()
@@ -450,6 +461,7 @@ def build_html(report: dict, text: str | None = None, sources: dict[str, str] | 
         "text": text,
         "spans": [{"start": s.start, "end": s.end, "ids": s.ids, "kind": s.kind} for s in spans],
         "unfound": unfound,
+        "not_labels": _not_labels(report),
         "findings": {f["id"]: _finding_data(f, check_set, drop, lines) for f in report["findings"]},
         "contradictions": _contradictions(report),
         "sections": _sections(report),

@@ -24,7 +24,7 @@ from fixtures.fake_claude import SESSION, VALID_REPORT
 
 FAKE = Path(__file__).resolve().parent / "fixtures" / "fake_claude.py"
 DOC_TEXT = "Ekip 3 kişi çalışacak.\n"
-TOOLS_VALUE = "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch"
+TOOLS_VALUE = "Read,Write,Edit,Glob,Grep,WebSearch"
 
 # Task 0'daki gerçek stream-json satırları (task-0-report.md, birebir)
 T0_INIT = r'''{"type": "system", "subtype": "init", "cwd": "C:\\Users\\kullanici\\AppData\\Local\\Temp\\claude\\s\\132064970438\\scratchpad\\t0", "session_id": "80980e39-150e-4b3a-bcd6-b92b7b015377", "tools": ["Task", "Bash", "CronCreate", "CronDelete", "CronList", "Edit", "…"], "mcp_servers": [{"name": "claude.ai Claude Docs", "status": "connected", "source": "claudeai"}, {"name": "claude.ai Spotify", "status": "connected", "source": "claudeai"}, {"name": "claude.ai Google Calendar", "status": "connected", "source": "claudeai"}, {"name": "claude.ai Notion", "status": "connected", "source": "claudeai"}, {"name": "claude.ai Gmail", "status": "connected", "source": "claudeai"}, {"name": "claude.ai open", "status": "connected", "source": "claudeai"}], "model": "claude-opus-5-6", "permissionMode": "acceptEdits", "slash_commands": ["graphify", "source-check", "taste-skill:design-taste-frontend", "ui-ux-pro-max:banner-design", "ui-ux-pro-max:brand", "ui-ux-pro-max:design", "…"], "terminal_slash_commands": ["doctor", "color", "focus", "reload-plugins"], "apiKeySource": "none", "claude_code_version": "2.1.355", "output_style": "default", "agents": ["claude", "Explore", "general-purpose", "impeccable:impeccable-asset-producer", "impeccable:impeccable-documenter", "impeccable:impeccable-finish-reviewer", "…"], "skills": ["graphify", "source-check", "taste-skill:design-taste-frontend", "ui-ux-pro-max:banner-design", "ui-ux-pro-max:brand", "ui-ux-pro-max:design", "…"], "plugins": [{"name": "taste-skill", "path": "C:\\Users\\kullanici\\.claude\\plugins\\cache\\taste-skill\\taste-skill\\2.1.3", "source": "taste-skill@taste-skill", "version": "2.1.3"}, {"name": "ui-ux-pro-max", "path": "C:\\Users\\kullanici\\.claude\\plugins\\cache\\ui-ux-pro-max-skill\\ui-ux-pro-max\\2.15.0", "source": "ui-ux-pro-max@ui-ux-pro-max-skill", "version": "2.15.0"}, {"name": "impeccable", "path": "C:\\Users\\kullanici\\.claude\\plugins\\cache\\impeccable\\impeccable\\4.7.0", "source": "impeccable@impeccable", "version": "4.7.0"}, {"name": "voltagent-lang", "path": "C:\\Users\\kullanici\\.claude\\plugins\\cache\\voltagent-subagents\\voltagent-lang\\1.0.4", "source": "voltagent-lang@voltagent-subagents", "version": "1.0.4"}, {"name": "voltagent-qa-sec", "path": "C:\\Users\\kullanici\\.claude\\plugins\\cache\\voltagent-subagents\\voltagent-qa-sec\\1.1.3", "source": "voltagent-qa-sec@voltagent-subagents", "version": "1.1.3"}, {"name": "frontend-design", "path": "C:\\Users\\kullanici\\.claude\\plugins\\cache\\anthropic-plugin-directory\\frontend-design\\1.1.1-c9308d8f85c0", "source": "frontend-design@anthropic-plugin-directory", "version": "1.1.1"}, "…"], "plugin_warnings": [{"plugin": "superpowers@synced", "type": "synced-plugin-shadowed", "message": "\"superpowers@synced\" from claude.ai not loaded — \"superpowers@anthropic-plugin-directory\" on this machine has the same name and takes preced…"}], "capabilities": ["interrupt_receipt_v1", "interrupt_cancel_queued_v1", "interrupt_send_now_v1", "interrupt_requeue_taken_v1", "msg_lifecycle_v1", "request_marker_lists_v1", "…"], "analytics_disabled": false, "product_feedback_disabled": false, "served_by_anthropic": true, "uuid": "c48cc765-ac29-4ae8-9bca-48a98345b21a", "sandbox_enabled": false, "memory_paths": {"auto": "C:\\Users\\kullanici\\.claude\\projects\\C--Users-kullanici-AppData-Local-Temp-claude-s-132064970438-scratchpad-t0\\memory\\"}, "original_cwd": "C:\\Users\\kullanici\\AppData\\Local\\Temp\\claude\\s\\132064970438\\scratchpad\\t0", "additional_directories": ["C:\\Users\\kullanici\\Desktop\\PROJELER\\source-check"], "messaging_socket_path": "\\\\.\\pipe\\LOCAL\\cc-msg-be08574a2617cc29c91deb8349c7a64d", "fast_mode_state": "off", "fast_mode_disabled_reason": "sdk_opt_in_required", "per_turn_effort_active": true, "ultrathink_available": false, "ultrathink_typed_raises": false, "view_mode": "default", "powershell_path": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "written_at": "2026-12-22T13:35:37.184Z"}'''
@@ -406,6 +406,13 @@ def test_build_prompt_no_sources_rule(tmp_path):
     assert "notlar.md" not in prompt  # no_sources iken kaynak listelenmez
 
 
+def test_build_prompt_search_only_web(tmp_path):
+    prompt = build_prompt(_job(tmp_path))
+    assert "yalnızca WebSearch" in prompt
+    assert "sayfa açamazsın" in prompt
+    assert "arama sonucunun adresi" in prompt  # ✅ için arama sonucu yeter
+
+
 def test_build_prompt_never_ask(tmp_path):
     assert "Kullanıcıya asla soru sorma" in build_prompt(_job(tmp_path))
 
@@ -455,7 +462,8 @@ def test_build_cmd_restricts_tools(monkeypatch):
         assert "--strict-mcp-config" in argv
         assert _flag_values(argv, "--disallowedTools") == ["Bash"]
         assert _flag_values(argv, "--tools") == [TOOLS_VALUE]
-        assert _flag_values(argv, "--allowedTools") == ["WebSearch", "WebFetch"]
+        assert _flag_values(argv, "--allowedTools") == ["WebSearch"]
+        assert "WebFetch" not in " ".join(argv[3:])  # sayfa açma yok: kaynak sızdırma yolu kapalı
         assert _flag_values(argv, "--permission-mode") == ["acceptEdits"]
         assert _flag_values(argv, "--output-format") == ["stream-json"]
         assert "--verbose" in argv

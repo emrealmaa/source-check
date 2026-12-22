@@ -599,3 +599,16 @@ def test_read_sources_only_swallows_expected_errors(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(extract_text, "extract", lambda p: (_ for _ in ()).throw(RuntimeError("gerçek hata")))
     with pytest.raises(RuntimeError):
         render_report._read_sources([str(ok)])
+
+
+def test_read_sources_disambiguates_same_basename_with_parent_folder(tmp_path):
+    import render_report
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    (tmp_path / "a" / "notlar.md").write_text("birinci", encoding="utf-8")
+    (tmp_path / "b" / "notlar.md").write_text("ikinci", encoding="utf-8")
+    (tmp_path / "tek.md").write_text("üçüncü", encoding="utf-8")
+    got = render_report._read_sources([str(tmp_path / "a" / "notlar.md"), str(tmp_path / "b" / "notlar.md"),
+                                      str(tmp_path / "tek.md"), str(tmp_path / "a" / "notlar.md")])
+    # çakışanlar "klasör/ad" olur, çakışmayanlar düz ad kalır; aynı yol iki kez verilirse tek sayılır
+    assert got == {"a/notlar.md": "birinci", "b/notlar.md": "ikinci", "tek.md": "üçüncü"}

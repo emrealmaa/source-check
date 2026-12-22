@@ -17,6 +17,7 @@ kendi bölümünde de görünmeye devam eder. ⬜ alanları bölüm bölüm grup
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import re
 import sys
@@ -268,14 +269,25 @@ def _read(path: str) -> str:
 
 
 def _read_sources(paths: list[str]) -> dict[str, str]:
-    """Kaynakları extract_text ile okur (.md/.txt/.docx/.pdf); anahtar özgün dosya adıdır."""
+    """Kaynakları extract_text ile okur (.md/.txt/.docx/.pdf); anahtar dosya adıdır.
+
+    Aynı adlı farklı dosyalar (a/notlar.md, b/notlar.md) "klasör/ad" etiketiyle ayrılır;
+    benzersiz adlar düz kalır. Aynı yol iki kez verilirse bir kez okunur.
+    """
     from extract_text import UnreadableFile, extract
 
+    resolved = list(dict.fromkeys(Path(p).resolve() for p in paths))
+    counts = Counter(p.name for p in resolved)
+    labels = {p: (p.name if counts[p.name] == 1 else f"{p.parent.name}/{p.name}") for p in resolved}
+    label_counts = Counter(labels.values())
+    # klasör adı da aynıysa (x/a/n.md, y/a/n.md) tam yola düşülür
+    labels = {p: (lbl if label_counts[lbl] == 1 else p.as_posix()) for p, lbl in labels.items()}
+
     sources: dict[str, str] = {}
-    for p in paths:
-        name = Path(p).name
+    for p in resolved:
+        name = labels[p]
         try:
-            sources[name] = extract(p).text
+            sources[name] = extract(str(p)).text
         except (UnreadableFile, OSError, UnicodeDecodeError, ValueError, ImportError):
             # bozuk, bulunamayan, desteklenmeyen tür ya da eksik kütüphane: atla, devam et;
             # başka hatalar gerçek bir bug'dır, "okunamadı" arkasına saklanmaz

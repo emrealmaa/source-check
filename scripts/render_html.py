@@ -213,22 +213,36 @@ def check_sources(report: dict, files: dict[str, str]
 
     Dönüş: (düşürülecek nearest bulgu id'leri, UYARI satırları,
     "{id}:{i}" / "{id}:nearest" -> 1 tabanlı satır no). Dosyası verilmemiş kaynaklar
-    ("bu sohbet" gibi) atlanır; dosya adı Path(ad).name ile eşleşir.
+    ("bu sohbet" gibi) atlanır.
+
+    Eşleşme kuralı: files anahtarı ("notlar.md" ya da çakışmada "a/notlar.md") bulgudaki
+    source ile birebir eşleşirse yalnızca o dosya aranır. Aksi halde yalnızca dosya adı
+    (Path(ad).name) aynı olan dosyalar aday olur; bulgudaki düz "notlar.md" hangisini
+    kastettiğini söylemediği için alıntı adaylardan herhangi birinde varsa bulunmuş sayılır.
     """
-    by_name = {Path(name).name: text for name, text in files.items()}
     prepared: dict[str, tuple[str, list[int], str]] = {}
+
+    def candidates(source: str) -> list[str]:
+        key = source.replace("\\", "/")
+        if key in files:
+            return [key]
+        base = Path(source).name
+        return [k for k in files if Path(k).name == base]
 
     def lookup(source: str, quote: str) -> tuple[bool, int | None]:
         """(dosya var mı, satır no ya da bulunamadıysa None)."""
-        name = Path(source).name
-        if name not in by_name:
+        names = candidates(source)
+        if not names:
             return False, None
-        if name not in prepared:
-            norm_text, idx = _norm_map(by_name[name])
-            prepared[name] = (norm_text, idx, by_name[name])
-        norm_text, idx, raw = prepared[name]
-        hit = _find(norm_text, idx, quote)
-        return True, (raw.count("\n", 0, hit[0]) + 1 if hit else None)
+        for name in names:
+            if name not in prepared:
+                norm_text, idx = _norm_map(files[name])
+                prepared[name] = (norm_text, idx, files[name])
+            norm_text, idx, raw = prepared[name]
+            hit = _find(norm_text, idx, quote)
+            if hit:
+                return True, raw.count("\n", 0, hit[0]) + 1
+        return True, None
 
     drop: set[str] = set()
     warnings: list[str] = []

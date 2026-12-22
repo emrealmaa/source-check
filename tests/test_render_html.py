@@ -283,3 +283,32 @@ def test_narrow_layout_notes_do_not_overflow_side():
     narrow = css[css.index("@media (max-width:899px)"):]
     narrow = narrow[: narrow.index("\n}\n")]
     assert ".notes{flex:none" in narrow.replace(" ", "")
+
+
+# ---------------------------------------------------------------- aynı adlı kaynaklar (#10)
+
+def _ref(source, quote):
+    return finding(source_refs=[{"source": source, "quote": quote}])
+
+
+def test_check_sources_plain_name_matches_any_disambiguated_file():
+    files = {"a/notlar.md": "birinci dosya\nekip 3 kişi", "b/notlar.md": "ikinci dosya"}
+    # bulgudaki düz "notlar.md" hangisi olduğunu söylemez: alıntı herhangi birinde varsa bulunmuş sayılır
+    _, warnings, lines = check_sources(report(_ref("notlar.md", "ekip 3 kişi")), files)
+    assert warnings == [] and lines == {"F1:0": 2}
+    _, warnings, _ = check_sources(report(_ref("notlar.md", "hiçbirinde yok")), files)
+    assert warnings == ["UYARI: source_ref_not_in_source: F1"]
+
+
+def test_check_sources_qualified_name_matches_only_that_file():
+    files = {"a/notlar.md": "birinci dosya", "b/notlar.md": "ekip 3 kişi"}
+    _, warnings, _ = check_sources(report(_ref("a/notlar.md", "ekip 3 kişi")), files)
+    assert warnings == ["UYARI: source_ref_not_in_source: F1"]
+    _, warnings, lines = check_sources(report(_ref("b/notlar.md", "ekip 3 kişi")), files)
+    assert warnings == [] and lines == {"F1:0": 1}
+
+
+def test_check_sources_unqualified_files_unchanged():
+    _, warnings, lines = check_sources(report(_ref("C:\\x\\notlarim.txt", "3 kişiyiz")),
+                                       {"notlarim.txt": "biz 3 kişiyiz"})
+    assert warnings == [] and lines == {"F1:0": 1}

@@ -444,6 +444,7 @@ def _utf8_stdio(*streams) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _utf8_stdio(sys.stdout, sys.stderr)
+    app_runner.print_warnings()
     server, url = make_server()
     print(f"Kaynak Kontrol açıldı: {url}\nKapatmak için Ctrl+C.")
     try:

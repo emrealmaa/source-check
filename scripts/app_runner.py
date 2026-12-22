@@ -42,6 +42,16 @@ ERR_TIMEOUT = "Zaman aşımı (20 dakika)"
 ERR_BUSY = "Bir kontrol zaten sürüyor"
 
 
+# İçe aktarma sırasında stderr'e yazılmaz (UTF-8 düzeltmesi henüz yapılmamış olabilir); uyarılar
+# burada birikir, `print_warnings` çıktı ayarlandıktan sonra basar.
+WARNINGS: list[str] = []
+
+
+def print_warnings() -> None:
+    while WARNINGS:
+        print(WARNINGS.pop(0), file=sys.stderr)
+
+
 def _claude_cmd() -> list[str]:
     raw = os.environ.get("SOURCE_CHECK_CLAUDE")
     if raw:
@@ -51,7 +61,7 @@ def _claude_cmd() -> list[str]:
             cmd = None
         if isinstance(cmd, list) and cmd and all(isinstance(c, str) for c in cmd):
             return cmd
-        print("UYARI: SOURCE_CHECK_CLAUDE bir JSON dizi olmalı; 'claude' kullanılıyor", file=sys.stderr)
+        WARNINGS.append("UYARI: SOURCE_CHECK_CLAUDE bir JSON dizi olmalı; 'claude' kullanılıyor")
     return ["claude"]
 
 

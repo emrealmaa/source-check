@@ -837,3 +837,15 @@ def test_runs_has_report_only_when_done(client, monkeypatch):
     (app.runs_root() / jid / "report.html").write_text("x", encoding="utf-8")
     runs = {r["id"]: r for r in client.json("GET", "/api/runs")[1]["runs"]}
     assert runs[jid]["has_report"] is False
+
+
+def test_runner_warning_deferred_until_utf8_fix(monkeypatch, capsys):
+    # İçe aktarmada yazılırsa UTF-8 düzeltmesinden önce basılır (cp1252'de 'ı' çöker)
+    monkeypatch.setenv("SOURCE_CHECK_CLAUDE", "json değil")
+    monkeypatch.setattr(app_runner, "WARNINGS", [])
+    assert app_runner._claude_cmd() == ["claude"]
+    assert capsys.readouterr().err == ""
+    app_runner.print_warnings()
+    assert "SOURCE_CHECK_CLAUDE" in capsys.readouterr().err
+    app_runner.print_warnings()  # bir kez basılır
+    assert capsys.readouterr().err == ""

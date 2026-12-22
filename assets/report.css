@@ -1,0 +1,161 @@
+/* source-check HTML rapor: çizgili defter + kaynak izi.
+   Font, render_html.build_html tarafından base64 olarak gömülür (dış istek yok). */
+@font-face{font-family:"Caveat";font-style:normal;font-weight:400;font-display:swap;
+  src:url(data:font/woff2;base64,__CAVEAT_LATIN__) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Caveat";font-style:normal;font-weight:400;font-display:swap;
+  src:url(data:font/woff2;base64,__CAVEAT_LATIN_EXT__) format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@property --p{syntax:"<number>";inherits:false;initial-value:0}
+
+:root{
+  --paper:#f7f2e5;--ink:#2a2620;--rule:#dcd0b4;--margin:#e2a6a0;
+  --side:#ece6d6;--edge:#d6ccb4;--card:#fffdf7;--muted:#625743;--soft:#4a4232;
+  --g:#2f7d4a;--y:#a87f00;--y-text:#735700;--r:#c0281f;--q:#7f7259;--b:#2c5aa0;
+  --line:28px;
+}
+*{box-sizing:border-box}
+html{background:#ddd5c2}
+body{margin:0;color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.hand{font-family:"Caveat","Segoe Print","Comic Sans MS",cursive}
+.lbl{font:600 12px/1.3 system-ui,"Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+
+.rp{position:relative;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);align-items:start;
+  max-width:1320px;margin:24px auto;border-radius:12px;box-shadow:0 2px 18px rgba(42,38,32,.16);background:var(--side)}
+
+/* ---- defter ---- */
+.paper{position:relative;min-height:100vh;background:var(--paper);border-radius:12px 0 0 12px;
+  padding:34px 40px 40px 72px;font-family:Georgia,"Times New Roman",serif;font-size:16px;line-height:var(--line);
+  background-image:linear-gradient(90deg,transparent 52px,var(--margin) 52px 53.5px,transparent 53.5px)}
+.head h1{font:700 24px/1.3 Georgia,"Times New Roman",serif;margin:0 0 4px;overflow-wrap:anywhere}
+.srcs{margin:0;color:var(--muted);font:14px/1.5 system-ui,"Segoe UI",sans-serif}
+.sum{margin:14px 0 6px;color:var(--r);font-size:26px;line-height:1.2;transform:rotate(-1.5deg);transform-origin:left center}
+.ruled{margin-top:18px;white-space:pre-wrap;overflow-wrap:break-word;
+  background-image:repeating-linear-gradient(transparent 0 calc(var(--line) - 1px),var(--rule) calc(var(--line) - 1px) var(--line))}
+.ruled:empty{display:none}
+.sec{display:inline-block;font:600 12px/var(--line) system-ui,"Segoe UI",sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.c{position:relative;cursor:pointer;border-radius:3px;transition:background-color .25s}
+.c:hover,.c.hov{background:rgba(255,230,150,.32)}
+.c.on{background:rgba(255,224,130,.55)}
+.c:focus-visible{outline-offset:3px}
+svg.marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.marks path{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.marks .tick path{stroke-width:2.4}
+.marks .tick{transform-box:fill-box;transform-origin:center}
+.k-sourced,.k-verified{stroke:var(--g)} .marks .k-sourced path:not(.tk){stroke-width:1.6}
+.k-altered{stroke:var(--y)} .k-fabricated,.k-false{stroke:var(--r)}
+.k-not_found,.k-not_checked,.k-elaborated,.k-placeholder{stroke:var(--q)}
+.k-contradiction{stroke:var(--b)}
+.marks .dash path{stroke-dasharray:6 5;stroke-width:1.8}
+.marks .dot path{stroke-dasharray:.1 6;stroke-width:2.6}
+.marks .box path{stroke-width:1.6}
+.focus .marks .calm{opacity:.22}
+.focus .c.calm{cursor:default}
+.notext{font:15px/1.5 system-ui,"Segoe UI",sans-serif;color:var(--soft);background:var(--card);border:1px dashed var(--edge);border-radius:8px;padding:10px 12px;margin:18px 0 0}
+
+/* bölüm listesi + bulunamayanlar */
+.block{margin-top:34px;font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+.block h2{margin-top:22px}
+.hint{margin:-4px 0 10px;color:var(--muted);font-size:14px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--rule);
+  padding:8px 6px;cursor:pointer;border-radius:4px}
+.row:hover{background:rgba(255,230,150,.3)}
+.row .m{grid-row:span 2;font-size:15px;line-height:1.45}
+.row .loc{font-size:12.5px;color:var(--muted);font-weight:600}
+.row .qt{font-family:Georgia,"Times New Roman",serif;overflow-wrap:anywhere}
+.cards .row{background:var(--card);border:1px solid var(--edge);border-radius:8px;margin-bottom:8px;padding:10px 12px}
+.focus .row.calm{opacity:.45}
+.foot{margin-top:28px;color:var(--muted);font:13px/1.5 system-ui,"Segoe UI",sans-serif}
+
+/* ---- sağ sütun ---- */
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:12px;padding:22px 18px 18px;
+  border-left:1px solid var(--edge);border-radius:0 12px 12px 0;color:var(--ink);overflow:hidden}
+.score{display:flex;align-items:center;gap:16px;background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:12px 14px;flex:none}
+.ring{--p:0;width:78px;height:78px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:conic-gradient(var(--g) calc(var(--p) * 1%),#e4dccb 0)}
+.ring span{width:60px;height:60px;border-radius:50%;background:var(--card);display:grid;place-items:center;font:700 19px/1 system-ui,"Segoe UI",sans-serif}
+.ring[hidden]{display:none}
+.score .t{font-size:14px;line-height:1.45;color:var(--soft)}
+.score .t b{display:block;font-size:18px;line-height:1.25;color:var(--r);margin-bottom:3px}
+.score .t b.clean{color:var(--g)}
+.score .empty{display:block;margin-top:3px;font-weight:600;color:var(--soft)}
+.banner{background:#fdf1c9;border:1px solid #e0c56a;color:#5c4500;border-radius:8px;padding:10px 12px;font-size:14px;flex:none}
+.tools{display:flex;gap:8px;flex-wrap:wrap;flex:none}
+.btn{cursor:pointer;background:var(--card);border:1px solid #9c8f74;color:var(--soft);border-radius:7px;padding:6px 12px;font-size:13.5px}
+.btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.btn.ghost{background:none}
+.notes{flex:1 1 0;min-height:90px;overflow:auto;padding:2px 4px 2px 0}
+.notes .lbl{margin-top:6px}
+.note{background:var(--card);border:1px solid var(--edge);border-radius:7px;padding:8px 10px;margin-bottom:9px;font-size:14.5px;line-height:1.45;
+  overflow-wrap:anywhere;transition:box-shadow .3s,border-color .3s}
+.note small{display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+.note.near{border-style:dashed}
+.note.on{border-color:var(--y);box-shadow:0 0 0 3px rgba(168,127,0,.2)}
+.note.on.near{border-color:var(--r);box-shadow:0 0 0 3px rgba(192,40,31,.15)}
+.empty-notes{color:var(--muted);font-size:14px}
+
+/* ipler */
+svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.wires path{fill:none;stroke-width:1.7;stroke-linecap:round}
+.wires .wg{stroke:var(--g)} .wires .wy{stroke:var(--y);stroke-width:2}
+.wires .wr{stroke:var(--r);stroke-width:2;stroke-dasharray:6 5}
+.wires .wq{stroke:var(--q);stroke-dasharray:4 5} .wires .wb{stroke:var(--b);stroke-width:2}
+
+/* açıklama kartı */
+.why{flex:0 1 auto;min-height:0;max-height:55vh;overflow:auto;background:#fff;border:1.5px solid var(--edge);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.5;
+  transition:opacity .35s,transform .35s}
+.why.pop{animation:rise .35s ease both}
+.why:focus{outline:none} .why:focus-visible{outline:2px solid var(--b)}
+.why .hint{margin:0;font-size:14px}
+.why .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.why .top .lbl{margin:0}
+.why .x{cursor:pointer;background:none;border:0;font-size:22px;line-height:1;padding:2px 6px;color:var(--soft);border-radius:5px}
+.why .fb{padding:6px 0 4px}
+.why .fb+.fb{border-top:1px dashed var(--edge);margin-top:6px;padding-top:10px}
+.why h3{margin:0 0 6px;font:700 14px/1.3 system-ui,"Segoe UI",sans-serif;color:var(--soft)}
+.why .r{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;margin:5px 0}
+.why .r>i{font-style:normal;color:var(--muted);font-size:12.5px;padding-top:2px}
+.why .r small{display:block;color:var(--muted);font-size:12px}
+.why .q{font-family:Georgia,"Times New Roman",serif;overflow-wrap:anywhere}
+.why del{color:var(--muted);text-decoration-thickness:1.5px}
+.why ins{text-decoration:none;background:#fbe3e0;color:#8f1d16;padding:0 3px;border-radius:3px}
+.why .fb.k-altered ins{background:#fdf1c9;color:var(--y-text)}
+.why a{color:var(--b);word-break:break-all}
+.why .fb.k-fabricated h3,.why .fb.k-false h3{color:#a8231b}
+.why .fb.k-altered h3{color:var(--y-text)}
+.why .fb.k-sourced h3,.why .fb.k-verified h3{color:var(--g)}
+.why .fb.k-contradiction h3{color:var(--b)}
+.why.k-fabricated,.why.k-false{border-color:var(--r)} .why.k-altered{border-color:var(--y)}
+.why.k-sourced,.why.k-verified{border-color:var(--g)} .why.k-contradiction{border-color:var(--b)}
+.why .fine{margin:8px 0 0;color:var(--muted);font-size:12.5px}
+
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---- dar ekran: tek sütun ---- */
+@media (max-width:899px){
+  .rp{grid-template-columns:1fr;margin:0;border-radius:0}
+  .paper{border-radius:0;padding:24px 18px 28px 50px;min-height:0;
+    background-image:linear-gradient(90deg,transparent 36px,var(--margin) 36px 37.5px,transparent 37.5px)}
+  .side{position:static;height:auto;overflow:visible;border-left:0;border-top:1px solid var(--edge);border-radius:0;padding-bottom:40px}
+  .notes{overflow:visible}
+  .why{position:fixed;left:8px;right:8px;bottom:8px;max-height:60vh;z-index:5;box-shadow:0 -4px 22px rgba(42,38,32,.25)}
+  .why.idle{display:none}
+  svg.wires{display:none}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+@media print{
+  html,body,.rp{background:#fff}
+  .rp{display:block;margin:0;box-shadow:none}
+  .paper{min-height:0;padding:0 0 0 56px}
+  .side{position:static;height:auto;overflow:visible;border:0;padding:16px 0 0}
+  .notes{overflow:visible}
+  .tools,.why,svg.wires,#replay{display:none!important}
+  .ruled{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .marks path{animation:none!important;opacity:1!important}
+}

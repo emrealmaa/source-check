@@ -1,9 +1,10 @@
-"""HTML rapor için saf hesaplama fonksiyonları (HTML üretimi sonraki görevde).
+"""HTML rapor: saf hesaplama fonksiyonları ve tek dosyalık sayfayı birleştiren build_html.
 
 İçerik: alıntıları belge metninde konumlama (locate), kaynak oranı (own_ratio),
 "bakılacak yer" listesi ve başlık/özet cümleleri, kelime düzeyinde fark
-(word_diff) ve nearest/source_refs alıntılarının kaynak dosyada doğrulanması
-(check_sources).
+(word_diff), nearest/source_refs alıntılarının kaynak dosyada doğrulanması
+(check_sources) ve assets/ altındaki şablon, CSS, JS ve fontu veriyle birleştiren
+build_html. Görünüm assets/ dosyalarındadır; bu modül yalnızca veriyi hazırlar.
 
 Çelişki kimlikleri 1 tabanlıdır: contradictions[0] -> "C1", [1] -> "C2" ...
 (bulgu kimlikleri F1, F2 ... ile tutarlı). locate ve to_check aynı kimlikleri kullanır.
@@ -11,13 +12,19 @@ source_refs sırası ise 0 tabanlıdır: check_sources anahtarı "F5:0" = F5'in 
 """
 from __future__ import annotations
 
+import base64
+import datetime
 import difflib
+import html
+import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render_report import _section  # noqa: E402
+from findings import validate  # noqa: E402
+from render_report import SECTIONS, TEXT, _marks, _section  # noqa: E402
 
 # Birleşen span'lerin rengini belirleyen önem sırası (önce olan en ağır): sınırları uzun alıntı
 # belirler, rengi ise içindeki en ağır hüküm. Çelişki, altered ile false arasındadır.
@@ -236,3 +243,210 @@ def check_sources(report: dict, files: dict[str, str]
             elif line is not None:
                 lines[f"{f['id']}:{i}"] = line
     return drop, warnings, lines
+
+
+# ---------------------------------------------------------------- HTML üretimi
+
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+       "font-src data:; img-src data:")
+
+I18N = {
+    "tr": {
+        "report": "Kaynak kontrol raporu",
+        "sources": "Kaynaklar", "no_sources": "(yok)",
+        "ratio_label": "Kaynak oranı",
+        "empty": "{n} alan boş",
+        "filter": "Sadece bakılması gerekenler", "replay": "Tekrar oynat",
+        "notes_label": "Kaynakların", "nearest_tag": "en yakın not", "line": "satır {n}",
+        "no_notes": "Kaynaklarından alıntılanan bir cümle yok.",
+        "no_notes_nosrc": "Kaynak verilmediği için burada not yok.",
+        "card_label": "Açıklama", "many": "Bu alıntıda {n} bulgu var", "close": "Kapat",
+        "card_hint": "İşaretli bir yere tıkla ya da Tab ile gezip Enter'a bas: "
+                     "kaynaktaki karşılığı ve neyin değiştiği burada açılır.",
+        "card_hint_list": "Soldaki listeden bir bulguya tıkla: ayrıntısı burada açılır.",
+        "in_source": "Kaynakta", "in_doc": "Belgede", "nearest": "En yakın not",
+        "derived": "Neyden ne?", "what": "Ne olmuş", "correction": "Doğrusu", "web": "Web",
+        "note": "Not", "suggestion": "Öneri",
+        "none_near": "Kaynaklarında bu konuda bir cümle bulamadım.",
+        "commitment": "Taahhüt",
+        "verdict": {
+            "fabricated": "Kaynaklarında yok", "altered": "Değiştirilmiş: kaynakta var ama farklı",
+            "sourced": "Kaynakta var", "elaborated": "Eklenmiş ayrıntı",
+            "not_checked": "Kontrol edilemedi", "placeholder": "Doldurulmamış alan",
+            "false": "Web'de yanlış çıktı", "not_found": "Web'de doğrulanamadı",
+            "verified": "Web'de doğrulandı", "contradiction": "Belge içi çelişki",
+        },
+        "all_findings": "Bütün bulgular",
+        "unfound_title": "Metinde yerini bulamadıklarım",
+        "unfound_hint": "Bu alıntılar belge metninde birebir geçmiyor; bulgular yine geçerli, tıklayınca açılır.",
+        "no_text": "Belge metni rapora eklenmedi; bulgular aşağıda kart olarak listelendi.",
+        "footnote": "🟢 “doğru” demek değil, “kaynağın var” demek.",
+    },
+    "en": {
+        "report": "Source check report",
+        "sources": "Sources", "no_sources": "(none)",
+        "ratio_label": "Source ratio",
+        "empty": "{n} empty field(s)",
+        "filter": "Only what needs a look", "replay": "Replay",
+        "notes_label": "Your sources", "nearest_tag": "nearest note", "line": "line {n}",
+        "no_notes": "No sentences quoted from your sources.",
+        "no_notes_nosrc": "No sources were provided, so there are no notes here.",
+        "card_label": "Explanation", "many": "{n} findings in this quote", "close": "Close",
+        "card_hint": "Click a marked passage, or Tab to it and press Enter: "
+                     "what your source says and what changed opens here.",
+        "card_hint_list": "Click a finding in the list: its details open here.",
+        "in_source": "Source", "in_doc": "Document", "nearest": "Nearest note",
+        "derived": "What changed", "what": "What happened", "correction": "Correction", "web": "Web",
+        "note": "Note", "suggestion": "Suggestion",
+        "none_near": "I found no sentence on this topic in your sources.",
+        "commitment": "Commitment",
+        "verdict": {
+            "fabricated": "Not in your sources", "altered": "Altered: in your sources, but different",
+            "sourced": "In your sources", "elaborated": "Added detail",
+            "not_checked": "Not checked", "placeholder": "Unfilled field",
+            "false": "False (web check)", "not_found": "Not verified on the web",
+            "verified": "Verified on the web", "contradiction": "Internal contradiction",
+        },
+        "all_findings": "All findings",
+        "unfound_title": "Quotes I couldn't find in the text",
+        "unfound_hint": "These quotes don't appear verbatim in the document; the findings still stand. Click to open.",
+        "no_text": "The document text wasn't included; findings are listed as cards below.",
+        "footnote": "🟢 means “you have a source for it”, not “it is true”.",
+    },
+}
+
+# Türkçe iyelik eki: "4 iddiadan 2'si", "3'ü", "6'sı", "10'u"
+_TR_ONES = {1: "'i", 2: "'si", 3: "'ü", 4: "'ü", 5: "'i", 6: "'sı", 7: "'si", 8: "'i", 9: "'u"}
+_TR_TENS = {1: "'u", 2: "'si", 3: "'u", 4: "'ı", 5: "'si", 6: "'ı", 7: "'i", 8: "'i", 9: "'ı"}
+
+
+def _tr_poss(n: int) -> str:
+    if n == 0:
+        return "0'ı"
+    if n % 10:
+        return f"{n}{_TR_ONES[n % 10]}"
+    if n % 100:
+        return f"{n}{_TR_TENS[n % 100 // 10]}"
+    if n % 1000:
+        return f"{n}'ü"  # yüz
+    return f"{n}'i"  # bin
+
+
+def _ratio_note(lang: str, ratio: tuple[int, int] | None) -> str | None:
+    if ratio is None:
+        return None
+    m, n = ratio
+    if lang == "tr":
+        return f"Kendi işine dair {n} iddiadan {_tr_poss(m)} kaynağında var."
+    return f"{m} of {n} claims about your own work are in your sources."
+
+
+def _contradictions(report: dict) -> list[dict]:
+    out = []
+    for i, c in enumerate(report["contradictions"], 1):
+        out.append({"id": f"C{i}", "a": c["a"], "b": c["b"], "note": c.get("note") or ""})
+    return out
+
+
+def _sections(report: dict) -> list[dict]:
+    t = TEXT[report["language"]]["headers"]
+    grouped: dict[str, list[str]] = {name: [] for name in SECTIONS}
+    for f in report["findings"]:
+        grouped[_section(f)].append(f["id"])
+    grouped["contradictions"] = [f"C{i}" for i in range(1, len(report["contradictions"]) + 1)]
+    return [{"key": name, "title": t[name].format(n=len(grouped[name])), "ids": grouped[name]}
+            for name in SECTIONS if grouped[name]]
+
+
+def _finding_data(f: dict, check: set[str], drop: set[str], lines: dict[str, int]) -> dict:
+    d = dict(f)
+    fid = f["id"]
+    near = None if fid in drop else f.get("nearest")
+    d["nearest"] = near
+    d["section"] = _section(f)
+    d["kind"] = _kind(f)
+    d["marks"] = _marks(f)
+    d["check"] = fid in check
+    refs = f["source_refs"] or []
+    d["source_refs"] = refs
+    d["web_sources"] = f["web_sources"] or []
+    d["ref_lines"] = [lines.get(f"{fid}:{i}") for i in range(len(refs))]
+    d["nearest_line"] = lines.get(f"{fid}:nearest") if near else None
+    diff = None
+    if f["origin"] == "fabricated" and near:
+        diff = word_diff(near["quote"], f["quote"])
+    elif f["origin"] == "altered" and refs:
+        diff = word_diff(refs[0]["quote"], f["quote"])
+    d["diff"] = [list(op) for op in diff] if diff is not None else None
+    return d
+
+
+def _generated(lang: str) -> str:
+    today = datetime.date.today()
+    return today.strftime("%d.%m.%Y") if lang == "tr" else today.isoformat()
+
+
+def _embed_json(data: dict) -> str:
+    """<script type="application/json"> içine güvenle konacak JSON: '<', '>' ve '&'
+    kaçırılır; böylece metindeki '</script>' ya da '<!--' etiketi kapatamaz."""
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return (raw.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+
+
+def _font(name: str) -> str:
+    return base64.b64encode((ASSETS / "fonts" / name).read_bytes()).decode("ascii")
+
+
+def build_html(report: dict, text: str | None = None, sources: dict[str, str] | None = None) -> str:
+    errors = validate(report)
+    if errors:
+        raise ValueError("Geçersiz findings: " + "; ".join(errors))
+
+    lang = report["language"]
+    drop, _warnings, lines = check_sources(report, sources) if sources else (set(), [], {})
+    check = to_check(report)
+    check_set = set(check)
+    if text is not None:
+        spans, unfound = locate(text, report["findings"], report["contradictions"])
+    else:
+        spans, unfound = [], []
+    ratio = own_ratio(report)
+    data = {
+        "lang": lang,
+        "document": report["document"],
+        "sources": report["sources"],
+        "banner": None if report["sources_provided"] else TEXT[lang]["banner"],
+        "ratio": list(ratio) if ratio else None,
+        "ratio_note": _ratio_note(lang, ratio),
+        "headline": headline(report),
+        # kaynak yokken "kaynaklarınla uyumlu" demek yanıltır; yerine uyarı bandı görünür
+        "summary": summary_line(report) if report["sources_provided"] else None,
+        "placeholders_empty": sum(1 for f in report["findings"] if f["claim_type"] == "placeholder"),
+        "generated": _generated(lang),
+        "text": text,
+        "spans": [{"start": s.start, "end": s.end, "ids": s.ids, "kind": s.kind} for s in spans],
+        "unfound": unfound,
+        "findings": {f["id"]: _finding_data(f, check_set, drop, lines) for f in report["findings"]},
+        "contradictions": _contradictions(report),
+        "sections": _sections(report),
+        "check_ids": check,
+        "kind_order": list(KIND_ORDER),
+        "i18n": I18N[lang],
+    }
+
+    css = (ASSETS / "report.css").read_text(encoding="utf-8")
+    css = css.replace("__CAVEAT_LATIN_EXT__", _font("caveat-latin-ext-400.woff2"))
+    css = css.replace("__CAVEAT_LATIN__", _font("caveat-latin-400.woff2"))
+    title = f'{report["document"]} — {I18N[lang]["report"]}'
+    values = {
+        "CSP": CSP,
+        "TITLE": html.escape(" ".join(title.split())),
+        "CSS": css,
+        "JS": (ASSETS / "report.js").read_text(encoding="utf-8"),
+        "DATA": _embed_json(data),
+    }
+    template = (ASSETS / "report.html").read_text(encoding="utf-8")
+    # tek geçişte doldurulur: bir değerin içindeki "{{...}}" yeniden işlenmez
+    return re.sub(r"\{\{(CSP|TITLE|CSS|JS|DATA)\}\}", lambda m: values[m.group(1)], template)

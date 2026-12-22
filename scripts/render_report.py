@@ -1,9 +1,13 @@
 """findings.json'dan sabit sıralı Markdown rapor basar.
 
 Kullanım: python scripts/render_report.py findings.json [rapor.md]
+                [--text metin.txt] [--html rapor.html] [--sources dosya ...]
 
 Raporu ekrana basar; ikinci argüman verilirse UTF-8 dosya olarak da yazar.
 (PowerShell 5.1'de ">" dosyayı UTF-16 yazıp karakterleri bozduğu için.)
+--html verilirse tek dosyalık HTML rapor da yazılır (render_html.build_html);
+--text belgenin çıkarılmış metni, --sources kaynak dosyaları (alıntı ve satır
+kontrolü için). Kaynak kontrolü uyarıları stderr'e basılır.
 
 Her bulgu raporda yalnızca bir kez, öncelik sırasında ilk denk geldiği
 bölümde çıkar: Taahhütler > ⬜ > 🔴 > ↔ > 🟡 > ❌ > ❓ > ✅ > ➕ > ⚪ > 🟢
@@ -12,6 +16,7 @@ kendi bölümünde de görünmeye devam eder. ⬜ alanları bölüm bölüm grup
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -253,23 +258,60 @@ def render(report: dict) -> str:
     return "\n".join(out)
 
 
+USAGE = ("python scripts/render_report.py findings.json [rapor.md] "
+         "[--text metin.txt] [--html rapor.html] [--sources dosya ...]")
+
+
+def _read(path: str) -> str:
+    with open(path, encoding="utf-8-sig") as fh:
+        return fh.read()
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) not in (2, 3):
-        print("Kullanım: python scripts/render_report.py findings.json [rapor.md]", file=sys.stderr)
-        return 2
-    if len(argv) == 3 and Path(argv[2]).resolve() == Path(argv[1]).resolve():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(prog="render_report.py", usage=USAGE, add_help=False)
+    parser.add_argument("findings")
+    parser.add_argument("markdown", nargs="?")
+    parser.add_argument("--text")
+    parser.add_argument("--html")
+    parser.add_argument("--sources", nargs="+", default=[])
+    try:
+        args = parser.parse_args(argv[1:])
+    except SystemExit:
+        return 2  # argparse kullanım hatasını stderr'e zaten bastı
+
+    src = Path(args.findings).resolve()
+    outs = [Path(p).resolve() for p in (args.markdown, args.html) if p]
+    if src in outs:
         print("Rapor, findings dosyasının üzerine yazılamaz", file=sys.stderr)
         return 2
-    sys.stdout.reconfigure(encoding="utf-8")
-    with open(argv[1], encoding="utf-8-sig") as fh:
+    inputs = {Path(p).resolve() for p in [args.text, *args.sources] if p}
+    if len(set(outs)) < len(outs) or inputs & set(outs):
+        print("Rapor dosyaları birbirinin ya da girdi dosyalarının üzerine yazılamaz", file=sys.stderr)
+        return 2
+    with open(args.findings, encoding="utf-8-sig") as fh:
         report = json.load(fh)
     try:
         text = render(report)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    if len(argv) == 3:
-        Path(argv[2]).write_bytes(text.encode("utf-8"))
+    if args.html:
+        from render_html import build_html, check_sources  # döngüsel içe aktarmayı önler
+
+        try:
+            doc_text = _read(args.text) if args.text else None
+            sources = {p: _read(p) for p in args.sources}
+        except OSError as exc:
+            print(f"Dosya okunamadı: {exc.filename}", file=sys.stderr)
+            return 2
+        if sources:
+            for warning in check_sources(report, sources)[1]:
+                print(warning, file=sys.stderr)
+        Path(args.html).write_bytes(build_html(report, doc_text, sources or None).encode("utf-8"))
+    if args.markdown:
+        Path(args.markdown).write_bytes(text.encode("utf-8"))
     print(text, end="")
     return 0
 

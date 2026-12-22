@@ -17,6 +17,7 @@ kendi bölümünde de görünmeye devam eder. ⬜ alanları bölüm bölüm grup
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import re
 import sys
@@ -268,15 +269,28 @@ def _read(path: str) -> str:
 
 
 def _read_sources(paths: list[str]) -> dict[str, str]:
-    """Kaynakları extract_text ile okur (.md/.txt/.docx/.pdf); anahtar özgün dosya adıdır."""
-    from extract_text import extract
+    """Kaynakları extract_text ile okur (.md/.txt/.docx/.pdf); anahtar dosya adıdır.
+
+    Aynı adlı farklı dosyalar (a/notlar.md, b/notlar.md) "klasör/ad" etiketiyle ayrılır;
+    benzersiz adlar düz kalır. Aynı yol iki kez verilirse bir kez okunur.
+    """
+    from extract_text import UnreadableFile, extract
+
+    resolved = list(dict.fromkeys(Path(p).resolve() for p in paths))
+    counts = Counter(p.name for p in resolved)
+    labels = {p: (p.name if counts[p.name] == 1 else f"{p.parent.name}/{p.name}") for p in resolved}
+    label_counts = Counter(labels.values())
+    # klasör adı da aynıysa (x/a/n.md, y/a/n.md) tam yola düşülür
+    labels = {p: (lbl if label_counts[lbl] == 1 else p.as_posix()) for p, lbl in labels.items()}
 
     sources: dict[str, str] = {}
-    for p in paths:
-        name = Path(p).name
+    for p in resolved:
+        name = labels[p]
         try:
-            sources[name] = extract(p).text
-        except Exception:  # bozuk, bulunamayan ya da desteklenmeyen dosya: atla, devam et
+            sources[name] = extract(str(p)).text
+        except (UnreadableFile, OSError, UnicodeDecodeError, ValueError, ImportError):
+            # bozuk, bulunamayan, desteklenmeyen tür ya da eksik kütüphane: atla, devam et;
+            # başka hatalar gerçek bir bug'dır, "okunamadı" arkasına saklanmaz
             print(f"UYARI: source_unreadable: {name}", file=sys.stderr)
     return sources
 
@@ -300,6 +314,16 @@ def main(argv: list[str]) -> int:
     if src in outs:
         print("Rapor, findings dosyasının üzerine yazılamaz", file=sys.stderr)
         return 2
+    # nargs="+" sondaki rapor yolunu da kaynak diye yutar; var olmayan .md "kaynak" büyük ihtimalle odur
+    if args.markdown is None and args.sources and args.sources[-1].lower().endswith(".md") \
+            and not Path(args.sources[-1]).exists():
+        print(f"HATA: {args.sources[-1]} kaynak olarak okundu ama dosya yok; rapor yolu olabilir. "
+              "--sources'u komutun en sonuna yaz (rapor.md yolundan sonra).", file=sys.stderr)
+        return 2
+    if not args.html:
+        for flag, given in (("--text", args.text), ("--sources", args.sources)):
+            if given:
+                print(f"UYARI: {flag} verildi ama --html yok; {flag} yok sayıldı.", file=sys.stderr)
     inputs = {Path(p).resolve() for p in [args.text, *args.sources] if p}
     if len(set(outs)) < len(outs) or inputs & set(outs):
         print("Rapor dosyaları birbirinin ya da girdi dosyalarının üzerine yazılamaz", file=sys.stderr)
@@ -313,7 +337,11 @@ def main(argv: list[str]) -> int:
         return 1
     # Markdown önce yazılır: HTML tarafındaki bir hata Markdown raporu kaybettirmesin
     if args.markdown:
-        Path(args.markdown).write_bytes(text.encode("utf-8"))
+        try:
+            Path(args.markdown).write_bytes(text.encode("utf-8"))
+        except OSError as exc:
+            print(f"HATA: Rapor yazılamadı: {args.markdown} ({exc.strerror or exc})", file=sys.stderr)
+            return 3
     print(text, end="")
     if args.html:
         from render_html import build_html, check_sources  # döngüsel içe aktarmayı önler
@@ -327,7 +355,12 @@ def main(argv: list[str]) -> int:
         if sources:
             for warning in check_sources(report, sources)[1]:
                 print(warning, file=sys.stderr)
-        Path(args.html).write_bytes(build_html(report, doc_text, sources or None).encode("utf-8"))
+        page = build_html(report, doc_text, sources or None)
+        try:
+            Path(args.html).write_bytes(page.encode("utf-8"))
+        except OSError as exc:
+            print(f"HATA: HTML rapor yazılamadı: {args.html} ({exc.strerror or exc})", file=sys.stderr)
+            return 3
     return 0
 
 

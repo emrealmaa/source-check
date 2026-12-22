@@ -51,6 +51,11 @@ Her iddia için şu soruları **sırayla** sor, ilk "evet"te dur:
 - **Sınır durumu: konu var, içerik yok.** Kaynakta konu genel olarak geçiyor ama somut değer yoksa ("kilometre taşlarını henüz netleştirmedik", "pilot yapacağız") belgedeki somut sayı ya da tarih yine 🔴'dir. Kaynak bunu söylemiyor, AI eklemiş olabilir. `note` alanına kaynakta konunun nasıl geçtiğini yaz.
 - **Sınır durumu: kısmen kaynaklı.** Bileşik bir iddianın bir kısmı kaynakta var, bir kısmı yoksa olmayan kısma bak: somut değer ya da taahhütse 🔴 ver ve `note` alanında hangi kısmın kaynaksız olduğunu yaz; değilse konu kaynakta geçtiği için 🟡 ver.
 - 🔴'de `source_refs` boş olmalıdır.
+- **`nearest` (isteğe bağlı):** AI'ın bu iddiayı kaynaktaki hangi cümleden türetmiş olabileceğini gösterir: `{"source": "notlarim.txt", "quote": "...", "change": "..."}`. Yalnızca 🔴 ve ➕ bulgularda ve `sources_provided: true` iken kullanılır.
+  - Kaynakta aynı konuyu anlatan bir cümle varsa koy; yoksa koyma. Yakın görünen ama başka konuyu anlatan cümleyi zorlama.
+  - `quote` kaynaktan kelimesi kelimesine kopyalanır. Uydurma, kısaltma ya da birleştirme yok.
+  - `change` en fazla ~200 karakter, belgenin dilinde: kaynakta ne varmış, belgede ne olmuş (ör. "birkaç" 10 olmuş, plan yapılmış gibi yazılmış).
+  - **Hükmü değiştirmez.** `nearest` "kaynağın var" demek değildir: hüküm 🔴 kalır ve `source_refs` boş kalır. Raporda bu "en yakın not" diye gösterilir.
 - 🔴 bir suçlama değildir, "kaynaklarında bulamadım" demektir. `note` alanında bunu nötr bir dille yaz.
 
 ### ➕ `elaborated` — eklenmiş ayrıntı

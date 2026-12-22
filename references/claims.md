@@ -55,7 +55,7 @@ Bütün iddiaları çıkardıktan sonra belgeyi bir kez de kendi içinde karşı
 
 Bunlardan biri varsa ve cümle somut bir sayı, tarih, adet, kurum ya da eşik içeriyorsa `commitment` olarak işaretle:
 
-- Türkçe: "…'e kadar", "…'a kadar", "… tarihine kadar", "…yapılacak", "…edilecek", "…ulaşılacak", "…hedefliyoruz", "…planlıyoruz", "en az …", "en fazla …", "… altında kalması", "… üzerinde olması", "…'sinin … demesi", kilometre taşı ve iş paketi tablolarındaki çıktı ve başarı ölçütü satırları
+- Türkçe: "…'e kadar", "…'a kadar", "… tarihine kadar", "…yapılacak", "…edilecek", "…ulaşılacak", "…hedefliyoruz", "…planlıyoruz", "en az …", "en fazla …", "… altında kalması", "… üzerinde olması", "…'sinin … demesi", kilometre taşı ve iş paketi tablolarındaki çıktı ve başarı ölçütü satırları; kalkınma ajansı ve KOSGEB formlarındaki "performans göstergesi", "çıktı göstergesi", "sonuç göstergesi", "başarı ölçütü", "hedef değer" başlıkları altındaki değerler
 - İngilizce: "by Q3", "by 2027", "within 6 months", "we will…", "we aim to…", "we plan to…", "at least…", "no more than…", "below/under…", "target:", "milestone:", "KPI:", "deliverable:"
 
 **Kilometre taşı tablosundaki her somut satır bir taahhüttür**, fiil olmasa bile ("04/2029: 60 adetlik ilk üretim"). Satırın takvimi, çıktısı ya da ölçütlerinden en az biri kesin yazılmışsa satır somuttur, diğerleri boşluk olsa bile. Hepsi doldurulmamış alansa alanları `placeholder`, kalan iş tanımını `other` olarak yaz. Bir satır tek taahhüttür: işi, çıktısı ve takvimi birlikte.

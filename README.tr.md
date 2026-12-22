@@ -77,6 +77,20 @@ Notlar, eski belgeler, e-postalar ve o anki sohbet kaynak sayılır. Hiç kaynak
 
 `.docx`, `.pdf`, `.md`, `.txt` ve yapıştırılmış metni okur. Metin katmanı olmayan taranmış PDF'ler desteklenmez; yalnızca bazı sayfalar taranmışsa hangilerini kontrol edemediğini söyler.
 
+## HTML rapor
+
+Markdown raporun yanında skill, tarayıcıda internetsiz açılan tek bir HTML dosyası da üretir. Belgen çizgili bir defter sayfası olarak görünür, bulgular üzerinde işaretlidir. Bir işarete tıklayınca kanıtı görürsün: iddia hangi nottan türetilmiş gibi duruyor ve ne değişmiş. Bir halka belgenin ne kadarının kaynaklı olduğunu gösterir, başlık bakman gereken yerlerin sayısını söyler.
+
+![HTML rapor: işaretli iddiaların ve kaynaklara giden iplerin olduğu defter sayfası](docs/demo-html.png)
+
+Bunu Claude senin yerine çalıştırır. Kullandığı komut:
+
+```powershell
+py scripts/render_report.py findings.json rapor.md --text belge.text.txt --html rapor.html --sources notlar.txt
+```
+
+`--text`, `scripts/extract_text.py <dosya> --out belge.text.txt` ile kaydedilmiş belge metnidir. `--sources` en sona yazılır; birden fazla dosya alır. Claude'un verdiği bir alıntı kaynak dosyanda bulunamazsa script uyarı basar ve HTML'de o "en yakın not" gösterilmez. Dosya hiçbir ağ isteği yapmaz.
+
 ## Yapmadıkları
 
 - Metni yeniden yazmaz, düzeltmez, üslubunu değiştirmez

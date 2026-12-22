@@ -22,9 +22,10 @@ Bu dosyanın bulunduğu klasöre `SKILL_DIR` de. Script'ler `SKILL_DIR/scripts/`
 
 ### 1. Belgeyi al
 
-- Yapıştırılmış metin ya da bu sohbette yazılmış bir belgeyse metni doğrudan kullan.
-- Dosyaysa (.docx, .pdf, .md, .txt) metni çıkar:
-  `python SKILL_DIR/scripts/extract_text.py <dosya>`
+- Yapıştırılmış metin ya da bu sohbette yazılmış bir belgeyse metni doğrudan kullan. HTML rapor için aynı metni **hiç değiştirmeden** Write ile `<belge-adı>.text.txt` dosyasına yaz.
+- Dosyaysa (.docx, .pdf, .md, .txt) metni çıkar ve kaydet:
+  `python SKILL_DIR/scripts/extract_text.py <dosya> --out <belge-adı>.text.txt`
+  `--out` dosya adından sonra gelir. Metin ekrana da basılır; `>` ile yönlendirme yapma, PowerShell dosyayı bozar.
   Çıktıdaki `[s.N | Başlık]` işaretleri bulgulardaki `location` alanı içindir.
 - Komut 1 ile çıkarsa **dur**: `no_text_layer` PDF'in taranmış olduğunu, `empty_document` belgede metin bulunmadığını gösterir. Kullanıcıya bunu söyle ve metni ya da metin katmanı olan bir dosyayı iste. "İddia bulunamadı" deme.
 - `UYARI: pages_without_text: 2, 4` çıkarsa o sayfalar okunamadı (taranmış ya da boş). Kalanını kontrol et, ama hangi sayfaların kontrol edilmediğini raporu verirken söyle. `encoding_guessed` çıkarsa Türkçe harflerin düzgün göründüğüne bak.
@@ -55,12 +56,13 @@ Bu dosyanın bulunduğu klasöre `SKILL_DIR` de. Script'ler `SKILL_DIR/scripts/`
 - Doldurulmamış alanlarda ve dünya bilgisi iddialarında kaynak karşılaştırması yapma: `origin: "not_checked"`, `source_refs: []`.
 - 🟢 ve 🟡 için `source_refs` içine kaynağın adını ve kaynaktaki ilgili metni kelimesi kelimesine yaz.
 - Kaynaklar birbiriyle çelişiyorsa (biri "3 kişi", öbürü "4 kişi") hüküm 🟡'dir ve **iki kaynak da** `source_refs` içinde yer alır.
+- 🔴 ya da ➕ bulguda kaynakta **aynı konuyu** anlatan bir cümle varsa `nearest` ekle: `{"source", "quote", "change"}`. `quote` kaynaktan kelimesi kelimesine kopyalanır, uydurma. Aynı konuda kaynak cümlesi yoksa alanı koyma. `nearest` hükmü değiştirmez: 🔴'de `source_refs` boş kalır. `change` en fazla ~200 karakter, belgenin dilinde: kaynakta ne varmış, belgede ne olmuş. `sources_provided: false` ise koyma. Ayrıntı: `references/verdicts.md`.
 
 ### 5. Dünya bilgisini web'de doğrula
 
 Sadece dünya bilgisi iddialarında (`statistic`, `regulation`, program ve kurum nitelemeleri, kamuya açık kurum ya da pazar verisi; kişinin kendi ekibi, ürünü ya da planı değil) web araması yap:
 - İddia başına **en fazla 3 arama**.
-- **Birincil kaynağı tercih et:** veriyi ya da kuralı yayımlayan kurumun kendi sayfası (ör. TÜİK, Resmî Gazete, programı yürüten kurum) haber sitesinden ve blogdan önce gelir. Birincil kaynağı açamadıysan ikincil kaynağı kullan ve `note` alanında bunu belirt.
+- **Birincil kaynağı tercih et:** veriyi ya da kuralı yayımlayan kurumun kendi sayfası haber sitesinden ve blogdan önce gelir. Türkiye'de birincil kaynaklar: TÜİK, Resmî Gazete, mevzuat.gov.tr, TÜBİTAK (programı yürüten birimin sayfası), KOSGEB, ilgili kalkınma ajansı, Sanayi ve Teknoloji Bakanlığı. Birincil kaynağı açamadıysan ikincil kaynağı kullan ve `note` alanında bunu belirt.
 - Destekleyen bir kaynak bulduysan `world: "verified"` ve `web_sources` içine URL'yi yaz.
 - Güvenilir bir kaynak açıkça çelişiyorsa `world: "false"`, `correction` alanına doğrusunu, `web_sources` alanına URL'yi yaz.
 - Bulamadıysan ya da emin değilsen `world: "not_found"`.
@@ -81,6 +83,7 @@ Sadece dünya bilgisi iddialarında (`statistic`, `regulation`, program ve kurum
    "origin": "fabricated|altered|elaborated|sourced|not_checked",
    "source_refs": [{"source": "notlarim.txt", "quote": "kaynaktan birebir alıntı"}],
    "world": null, "web_sources": [], "correction": null,
+   "nearest": {"source": "notlarim.txt", "quote": "kaynaktan birebir alıntı", "change": "kaynakta ne varmış, belgede ne olmuş"},
    "note": "kısa gerekçe", "suggestion": "kullanıcıya kısa öneri"}],
  "contradictions": [{
    "a": {"location": "s.2 / 3. Üretim", "quote": "belgeden birebir alıntı"},
@@ -90,6 +93,7 @@ Sadece dünya bilgisi iddialarında (`statistic`, `regulation`, program ve kurum
 
 - `language`: belgenin dili, `tr` ya da `en`. Rapor bu dilde basılır, `note` ve `suggestion` alanlarını da bu dilde yaz.
 - `location`: ` / ` ile ayrılmış sayfa, bölüm ve varsa tablo satırı: `s.7 / 4.2 Hedefler`, `s.5 / 7. Bütçe / 2. kalem`. Aynı bölümün adını her bulguda aynı yaz; ⬜ alanları buna göre gruplanır.
+- `nearest` isteğe bağlıdır; yalnızca 🔴 ve ➕ bulgularda, kaynak verilmişse kullanılır (bkz. 4. adım).
 - `contradictions`: çelişki yoksa boş liste `[]`.
 - 🔴 bulgularda `suggestion` alanına şunu yaz: "Senin planın/bilgin değilse sil ya da gerçeğiyle değiştir." (EN: "If this isn't your plan/fact, remove it or replace it with the real one.")
 - Dosyayı kaydet ve denetle: `python SKILL_DIR/scripts/findings.py findings.json`
@@ -97,15 +101,18 @@ Sadece dünya bilgisi iddialarında (`statistic`, `regulation`, program ve kurum
 
 ### 7. Raporu bas
 
-`python SKILL_DIR/scripts/render_report.py findings.json <belge-adı>.source-check.md`
+`python SKILL_DIR/scripts/render_report.py findings.json <belge-adı>.source-check.md --text <belge-adı>.text.txt --html <belge-adı>.source-check.html --sources <kaynak dosyalar>`
 
-Komut raporu hem ekrana basar hem dosyaya yazar. Çıktıyı `>` ile yönlendirme; PowerShell dosyayı bozar.
+- Markdown yolu findings.json'dan hemen sonra gelir. `--sources` en sona yazılır; kaynak dosyaların yollarını boşlukla sıralar. "bu sohbet" gibi dosyası olmayan kaynakları yazma.
+- Komut raporu hem ekrana basar hem dosyaya yazar. Çıktıyı `>` ile yönlendirme; PowerShell dosyayı bozar.
+- HTML rapor tek dosyadır, internetsiz açılır. `--text` ve `--sources` yalnızca `--html` ile birlikte işe yarar.
+- stderr'de `UYARI:` satırı çıkarsa kullanıcıya aktar. `UYARI: nearest_not_in_source: F3` ise F3'ün `nearest.quote` metni kaynakta bulunamadı ve HTML'de gösterilmedi: alıntıyı kaynaktan birebir düzeltip komutu yeniden çalıştır. `UYARI: source_ref_not_in_source: F5` ise F5'in `source_refs` alıntısı kaynakta bulunamadı; bu yalnızca uyarıdır, kullanıcıya söyle ve alıntıyı kontrol et.
 
-Raporu sohbete aynen yapıştır ve dosyanın yolunu söyle. Raporun altına en fazla iki cümle ekle: kaç taahhüt ve kaç 🔴 olduğu ve önce neye bakılması gerektiği. Okunamayan sayfalar ve 6. kuraldaki uyarı bu sınıra dahil değildir. Belgeyi düzeltmeyi teklif etme; kullanıcı isterse yapılır.
+Raporu sohbete aynen yapıştır ve iki dosyanın yolunu söyle: Markdown rapor ve HTML rapor. Raporun altına en fazla iki cümle ekle: kaç taahhüt ve kaç 🔴 olduğu ve önce neye bakılması gerektiği. Okunamayan sayfalar ve 6. kuraldaki uyarı bu sınıra dahil değildir. Belgeyi düzeltmeyi teklif etme; kullanıcı isterse yapılır.
 
 ## Kod çalıştırılamayan ortam
 
-Script çalıştıramıyorsan aynı şemayı ve kuralları kafanda uygula, raporu Markdown olarak elle yaz:
+Script çalıştıramıyorsan aynı şemayı ve kuralları kafanda uygula, raporu Markdown olarak elle yaz. HTML rapor üretilmez, yalnızca Markdown verilir:
 
 1. `# KAYNAK KONTROL RAPORU — <belge>` ve `Kaynaklar: ...` satırı.
 2. Kaynak yoksa: `> ⚠️ Kaynak verilmedi: uydurma kontrolü yapılamadı, sadece web doğrulaması yapıldı.`

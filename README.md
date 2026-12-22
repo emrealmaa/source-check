@@ -77,6 +77,20 @@ Notes, old documents, emails and the current chat all count as sources. Without 
 
 It reads `.docx`, `.pdf`, `.md`, `.txt` and pasted text. Scanned PDFs without a text layer are not supported; if only some pages are scanned, it tells you which ones it couldn't check.
 
+## HTML report
+
+Besides the Markdown report, the skill writes a single HTML file that opens offline in any browser. Your document appears as a ruled notebook page with the findings marked on it. Click a mark to see the evidence: which note the claim seems to come from and what changed. A ring shows how much of the document has a source, and the headline counts the places you need to check.
+
+![HTML report: notebook page with marked claims and threads to the sources](docs/demo-html.png)
+
+Claude runs this for you. The command it uses:
+
+```bash
+python scripts/render_report.py findings.json report.md --text document.text.txt --html report.html --sources notes.txt
+```
+
+`--text` is the document text saved by `scripts/extract_text.py <file> --out document.text.txt`. Put `--sources` last: it takes several files. If a quote Claude gave is not found in your source file, the script prints a warning and hides that "closest note" in the HTML. The file makes no network requests.
+
 ## What it doesn't do
 
 - Rewrite, correct or restyle your text

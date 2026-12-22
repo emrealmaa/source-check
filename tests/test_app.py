@@ -803,3 +803,10 @@ def test_html_csp_has_frame_ancestors(client):
     status, headers, _ = client.request("GET", "/")
     assert "frame-ancestors 'self'" in headers["Content-Security-Policy"]
     assert headers["Content-Security-Policy"] == app.CSP
+
+
+def test_report_iframe_hidden_until_loaded():
+    root = Path(app_runner.SKILL_DIR) / "assets" / "app"
+    js = (root / "app.js").read_text(encoding="utf-8")
+    assert 'addEventListener("load"' in js and "report" in js
+    assert "reportReady" in js

@@ -1,6 +1,7 @@
 """Belgeden düz metni, bölüm başlıklarını ve sayfa numaralarını çıkarır.
 
-Kullanım: python scripts/extract_text.py <dosya>
+Kullanım: python scripts/extract_text.py <dosya> [--out <metin.txt>]
+--out verilirse aynı metin UTF-8 (BOM'suz) dosyaya da yazılır.
 Desteklenen biçimler: .md, .txt, .docx, .pdf
 
 Çıkış kodları: 0 tamam, 1 belgede metin yok, 2 yanlış kullanım ya da tür,
@@ -244,13 +245,22 @@ def _marker(block: Block) -> str:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("Kullanım: python scripts/extract_text.py <dosya>", file=sys.stderr)
+    usage = "Kullanım: python scripts/extract_text.py <dosya> [--out <metin.txt>]"
+    args = argv[1:]
+    out_path = None
+    if len(args) == 3 and args[1] == "--out":
+        out_path = args[2]
+        args = args[:1]
+    if len(args) != 1:
+        print(usage, file=sys.stderr)
+        return 2
+    if out_path is not None and Path(out_path).resolve() == Path(args[0]).resolve():
+        print("Çıktı dosyası girdi dosyasının üzerine yazılamaz", file=sys.stderr)
         return 2
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     try:
-        result = extract(argv[1])
+        result = extract(args[0])
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -262,13 +272,18 @@ def main(argv: list[str]) -> int:
         return 3
     if result.warning:
         print(f"UYARI: {result.warning}", file=sys.stderr)
+    parts: list[str] = []
     for block in result.blocks:
         marker = _marker(block)
         if marker:
-            print(marker)
+            parts.append(marker + "\n")
         if block.text:
-            print(block.text)
-        print()
+            parts.append(block.text + "\n")
+        parts.append("\n")
+    text = "".join(parts)
+    if out_path is not None:
+        Path(out_path).write_bytes(text.encode("utf-8"))
+    print(text, end="")
     return 0 if result.blocks else 1
 
 

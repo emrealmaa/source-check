@@ -124,7 +124,9 @@ def build_fix_prompt(errors: list[str]) -> str:
 def build_cmd(prompt: str, resume: str | None = None) -> list[str]:
     cmd = [*CLAUDE_CMD, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits", "--allowedTools", *ALLOWED_TOOLS,
-           "--disallowedTools", "Bash"]
+           "--disallowedTools", "Bash",
+           # Araç yüzeyi: yalnızca bu yerleşik araçlar; kullanıcının MCP sunucuları yüklenmez
+           "--tools", ",".join(ALLOWED_TOOLS), "--strict-mcp-config"]
     return cmd + ["--resume", resume] if resume else cmd
 
 

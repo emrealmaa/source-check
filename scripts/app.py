@@ -66,6 +66,11 @@ def safe_name(name: str) -> str:
     return stem[: MAX_NAME - len(ext)] + ext if stem else "dosya" + ext
 
 
+def _same(a: str, b: str) -> bool:
+    """Sabit sürede karşılaştırır; ASCII dışı girdi sadece uyuşmaz sayılır."""
+    return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+
+
 def runs_root() -> Path:
     home = os.environ.get("SOURCE_CHECK_HOME")
     return (Path(home) if home else Path.home() / ".source-check") / "runs"
@@ -185,9 +190,9 @@ class Handler(BaseHTTPRequestHandler):
         for part in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = part.strip().partition("=")
             cookies[k] = v
-        if hmac.compare_digest(cookies.get(COOKIE, ""), key):
+        if _same(cookies.get(COOKIE, ""), key):
             return True
-        if hmac.compare_digest(query.get("key", [""])[0], key):
+        if _same(query.get("key", [""])[0], key):
             return "redirect"
         return False
 
@@ -271,7 +276,8 @@ class Handler(BaseHTTPRequestHandler):
         if not rest:
             if method != "POST":
                 return self._err(404, "Bulunamadı")
-            self._read_body(1024 * 1024)  # gövde yok sayılır
+            if self._read_body(1024 * 1024) is None:  # gövde yok sayılır
+                return
             return self._json(200, {"id": new_job().id})
         job = find_job(rest[0])
         if job is None:
@@ -334,8 +340,8 @@ class Handler(BaseHTTPRequestHandler):
     def _put_text(self, job: Job) -> None:
         if not self._check_editable(job):
             return
-        if any(p.is_file() and p.name != "belge.md" for p in (job.dir / "belge").iterdir()):
-            return self._err(400, "Belge dosyası varken metin yapıştırılamaz")
+        if any(p.is_file() for p in (job.dir / "belge").iterdir()):
+            return self._err(400, "Belge zaten var; dosya ve yapıştırılan metin birlikte kullanılamaz")
         body = self._read_body(MAX_BYTES)
         if body is None:
             return

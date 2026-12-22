@@ -908,3 +908,37 @@ def test_non_ascii_digit_content_length_does_not_crash(client):
             assert conn.getresponse().status in (403, 404, 411)
         finally:
             conn.close()
+
+
+def test_drain_has_overall_deadline(client, monkeypatch):
+    # Yavaş damlatan istemci iş parçacığını DRAIN_TIMEOUT'tan uzun tutamaz
+    monkeypatch.setattr(app, "DRAIN_TIMEOUT", 0.5)
+    jid = client.new_job()
+    conn = http.client.HTTPConnection("127.0.0.1", client.port, timeout=10)
+    t0 = time.monotonic()
+    try:
+        conn.putrequest("PUT", f"/api/jobs/{jid}/files?role=evil&name=a.md", skip_host=True)
+        conn.putheader("Host", f"127.0.0.1:{client.port}")
+        conn.putheader("Cookie", f"{app.COOKIE}={client.key}")
+        conn.putheader("Content-Length", "1000")
+        conn.endheaders()
+        done = threading.Event()
+
+        def drip():
+            try:
+                for _ in range(40):
+                    if done.is_set():
+                        return
+                    conn.sock.sendall(b"x")
+                    time.sleep(0.2)
+            except OSError:
+                pass
+
+        threading.Thread(target=drip, daemon=True).start()
+        resp = conn.getresponse()
+        assert resp.status == 400
+        assert resp.getheader("Connection") == "close"
+        done.set()
+    finally:
+        conn.close()
+    assert time.monotonic() - t0 < 3

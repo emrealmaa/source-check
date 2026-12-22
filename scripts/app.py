@@ -17,6 +17,7 @@ import os
 import re
 import secrets
 import sys
+import time
 import webbrowser
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
@@ -198,10 +199,15 @@ class Handler(BaseHTTPRequestHandler):
         if n > DRAIN_CAP:
             self.close_connection = True
             return
+        deadline = time.monotonic() + DRAIN_TIMEOUT  # toplam süre; damlatan istemci tutamaz
         try:
-            self.connection.settimeout(DRAIN_TIMEOUT)
             while n > 0:
-                chunk = self.rfile.read(min(n, 64 * 1024))
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    self.close_connection = True
+                    return
+                self.connection.settimeout(left)
+                chunk = self.rfile.read1(min(n, 64 * 1024))
                 if not chunk:
                     break
                 n -= len(chunk)

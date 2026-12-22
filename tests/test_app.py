@@ -808,8 +808,11 @@ def test_html_csp_has_frame_ancestors(client):
 def test_report_iframe_hidden_until_loaded():
     root = Path(app_runner.SKILL_DIR) / "assets" / "app"
     js = (root / "app.js").read_text(encoding="utf-8")
-    assert 'addEventListener("load"' in js and "report" in js
-    assert "reportReady" in js
+    assert 'addEventListener("load"' in js and "reportReady" in js
+    assert 'classList.add("loading")' in js and 'classList.remove("loading")' in js
+    assert "report.hidden" not in js  # display:none rapor betiğinin ölçümünü bozar
+    css = (root / "app.css").read_text(encoding="utf-8")
+    assert ".report.loading{visibility:hidden}" in css
 
 
 def test_safe_name_reserved_variants():

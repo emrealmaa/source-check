@@ -537,7 +537,7 @@
     el.dlMd.href = `${base}/report.md?download=1`;
     const src = `${base}/report.html`;
     if (el.report.getAttribute("src") !== src) {
-      el.report.hidden = true; // rapor yüklenene kadar gri zemin görünmesin
+      el.report.classList.add("loading"); // gizle ama boyutunu koru (rapor betiği ölçüm yapar)
       el.report.setAttribute("src", src);
     }
     setTitle(job.doc_name || "Rapor");
@@ -545,7 +545,7 @@
   }
 
   // iframe'in load olayı: rapor geldi, göster
-  function reportReady() { el.report.hidden = false; }
+  function reportReady() { el.report.classList.remove("loading"); }
 
   function newCheck() {
     resetForm();

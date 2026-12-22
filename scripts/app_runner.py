@@ -29,7 +29,10 @@ TIMEOUT_S = 20 * 60
 TAIL = 20
 MAX_LOG = 5 * 1024 * 1024
 MAX_FIX_ROUNDS = 2
-ALLOWED_TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"]
+TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch"]
+# Dosya araçlarına yolsuz izin kuralı verilmez: --restricted onları çalışma klasörüne (iş
+# klasörü) hapseder, içeride okuma serbest, yazma acceptEdits ile onaylı. Web araçları izinli.
+ALLOWED_TOOLS = ["WebSearch", "WebFetch"]
 
 ERR_NO_CLAUDE = "Claude Code bulunamadı. Kurulum: https://claude.com/claude-code"
 ERR_NO_REPORT = "Rapor üretilemedi"
@@ -125,8 +128,9 @@ def build_cmd(prompt: str, resume: str | None = None) -> list[str]:
     cmd = [*CLAUDE_CMD, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--permission-mode", "acceptEdits", "--allowedTools", *ALLOWED_TOOLS,
            "--disallowedTools", "Bash",
-           # Araç yüzeyi: yalnızca bu yerleşik araçlar; kullanıcının MCP sunucuları yüklenmez
-           "--tools", ",".join(ALLOWED_TOOLS), "--strict-mcp-config"]
+           # Araç yüzeyi: yalnızca bu yerleşik araçlar; kullanıcının MCP sunucuları ve ayar
+           # dosyalarındaki izin kuralları yüklenmez; dosya araçları cwd dışına çıkamaz
+           "--tools", ",".join(TOOLS), "--strict-mcp-config", "--restricted"]
     return cmd + ["--resume", resume] if resume else cmd
 
 
@@ -449,6 +453,10 @@ def _run_claude(job, prompt: str, resume: str | None) -> tuple[str, str | None]:
             CURRENT["proc"] = None
     if _stopped(job):
         return "stopped", session
+    if proc.returncode != 0:  # düzeltme turu harcanmaz
+        _note(job, f"Claude çıkış kodu {proc.returncode}")
+        _fail(job, ERR_NO_REPORT)
+        return "failed", session
     return "ok", session
 
 

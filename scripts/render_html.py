@@ -19,8 +19,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_report import _section  # noqa: E402
 
-# Aynı aralığa düşen span'lerde ana rengi belirleyen önem sırası (önce olan kazanır).
-KIND_ORDER = ("fabricated", "altered", "false", "placeholder", "contradiction", "not_found",
+# Birleşen span'lerin rengini belirleyen önem sırası (önce olan en ağır): sınırları uzun alıntı
+# belirler, rengi ise içindeki en ağır hüküm. Çelişki, altered ile false arasındadır.
+KIND_ORDER = ("fabricated", "altered", "contradiction", "false", "placeholder", "not_found",
               "verified", "elaborated", "not_checked", "sourced")
 
 
@@ -100,8 +101,11 @@ def locate(text: str, findings: list[dict], contradictions: list[dict]
         host = next((s for s in spans if start < s.end and s.start < end), None)
         if host is None:
             spans.append(Span(start, end, [cid], kind))
-        elif cid not in host.ids:
-            host.ids.append(cid)  # kısmen çakışan/iç içe kısa alıntı uzun olanın ids'ine katılır
+        else:
+            if cid not in host.ids:
+                host.ids.append(cid)  # kısmen çakışan/iç içe kısa alıntı uzun olanın ids'ine katılır
+            if rank.get(kind, 99) < rank.get(host.kind, 99):
+                host.kind = kind  # sınır uzun olanın, renk en ağır hükmün
     spans.sort(key=lambda s: s.start)
     return spans, unfound
 
@@ -226,7 +230,9 @@ def check_sources(report: dict, files: dict[str, str]
         for i, ref in enumerate(f.get("source_refs") or []):
             has_file, line = lookup(ref["source"], ref["quote"])
             if has_file and line is None:
-                warnings.append(f"UYARI: source_ref_not_in_source: {f['id']}")
+                w = f"UYARI: source_ref_not_in_source: {f['id']}"
+                if w not in warnings:
+                    warnings.append(w)
             elif line is not None:
                 lines[f"{f['id']}:{i}"] = line
     return drop, warnings, lines

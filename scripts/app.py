@@ -5,8 +5,8 @@ Kullanım: python scripts/app.py
 Yalnızca 127.0.0.1'e bağlanır. Açılışta rastgele bir anahtar üretilir; adres
 `?key=` ile açılır, anahtar çereze yazılır. Her istekte çerez ve Host başlığı
 denetlenir, tutmazsa 403 (DNS rebinding / CSRF koruması).
-Bu dosya sunucu iskeleti ve yüklemeyi içerir; kontrolü çalıştırma (`start`,
-`cancel`) sonraki adımda eklenir, şimdilik 501 döner.
+Bu dosya sunucuyu ve yüklemeyi içerir; kontrolü çalıştırma (`start`, `cancel`)
+`app_runner.py`'dedir.
 """
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ import os
 import re
 import secrets
 import sys
-import threading
 import webbrowser
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
@@ -26,6 +25,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import app_runner  # noqa: E402
 
 ALLOWED_EXT = {".docx", ".pdf", ".md", ".txt"}
 MAX_BYTES = 25 * 1024 * 1024
@@ -45,10 +46,6 @@ PLACEHOLDER = ("<!doctype html><html lang=\"tr\"><meta charset=\"utf-8\"><title>
                "<body><h1>Kaynak Kontrol</h1><p>Arayüz dosyaları henüz yok.</p></body></html>")
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 JOB_ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{1,16}$")
-
-# Task 2 (işi çalıştırma) bu kilidi ve "çalışan iş" yuvasını kullanır.
-LOCK = threading.Lock()
-CURRENT: dict = {"job": None, "proc": None}
 
 
 def safe_name(name: str) -> str:
@@ -104,7 +101,8 @@ class Job:
         return cls(dir=dir, **{k: v for k, v in data.items() if k in known})
 
     def public(self) -> dict:
-        return {"state": self.state, "step": self.step, "steps_done": self.step, "error": self.error,
+        done = 5 if self.state == "done" else max(self.step - 1, 0)
+        return {"state": self.state, "step": self.step, "steps_done": done, "error": self.error,
                 "log_tail": self.log_tail, "headline": self.headline, "doc_name": self.doc_name,
                 "no_sources": self.no_sources}
 
@@ -279,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
             if self._read_body(1024 * 1024) is None:  # gövde yok sayılır
                 return
             return self._json(200, {"id": new_job().id})
-        job = find_job(rest[0])
+        job = app_runner.current_job(rest[0]) or find_job(rest[0])
         if job is None:
             return self._err(404, "İş bulunamadı")
         action = rest[1] if len(rest) > 1 else ""
@@ -289,9 +287,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._put_file(job, query)
         if method == "PUT" and action == "text":
             return self._put_text(job)
-        if method == "POST" and action in ("start", "cancel"):
-            return self._err(501, "Henüz uygulanmadı")
+        if method == "POST" and action == "start":
+            return self._start(job)
+        if method == "POST" and action == "cancel":
+            if not app_runner.cancel_job(job):
+                return self._err(409, "Bu iş çalışmıyor")
+            return self._json(200, {"ok": True})
         self._err(404, "Bulunamadı")
+
+    def _start(self, job: Job) -> None:
+        body = self._read_body(64 * 1024)
+        if body is None:
+            return
+        try:
+            data = json.loads(body.decode("utf-8")) if body.strip() else {}
+        except (UnicodeDecodeError, ValueError):
+            return self._err(400, "Geçersiz JSON")
+        no_sources = data.get("no_sources") is True if isinstance(data, dict) else False
+        try:
+            app_runner.start_job(job, no_sources)
+        except app_runner.JobBusy as exc:
+            return self._err(409, str(exc))
+        except app_runner.JobNotStartable as exc:
+            return self._err(409 if job.state != "idle" else 400, str(exc))
+        self._json(200, job.public())
 
     def _read_body(self, limit: int) -> bytes | None:
         """Gövdeyi okur; Content-Length yoksa 411, limit aşılırsa 413 yanıtlar ve None döner."""
@@ -378,6 +397,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\nKapatılıyor.")
     finally:
+        app_runner.cancel_current()  # claude ayrı süreç grubunda; Ctrl+C ona ulaşmaz
         server.server_close()
     return 0
 

@@ -213,22 +213,36 @@ def check_sources(report: dict, files: dict[str, str]
 
     Dönüş: (düşürülecek nearest bulgu id'leri, UYARI satırları,
     "{id}:{i}" / "{id}:nearest" -> 1 tabanlı satır no). Dosyası verilmemiş kaynaklar
-    ("bu sohbet" gibi) atlanır; dosya adı Path(ad).name ile eşleşir.
+    ("bu sohbet" gibi) atlanır.
+
+    Eşleşme kuralı: files anahtarı ("notlar.md" ya da çakışmada "a/notlar.md") bulgudaki
+    source ile birebir eşleşirse yalnızca o dosya aranır. Aksi halde yalnızca dosya adı
+    (Path(ad).name) aynı olan dosyalar aday olur; bulgudaki düz "notlar.md" hangisini
+    kastettiğini söylemediği için alıntı adaylardan herhangi birinde varsa bulunmuş sayılır.
     """
-    by_name = {Path(name).name: text for name, text in files.items()}
     prepared: dict[str, tuple[str, list[int], str]] = {}
+
+    def candidates(source: str) -> list[str]:
+        key = source.replace("\\", "/")
+        if key in files:
+            return [key]
+        base = Path(source).name
+        return [k for k in files if Path(k).name == base]
 
     def lookup(source: str, quote: str) -> tuple[bool, int | None]:
         """(dosya var mı, satır no ya da bulunamadıysa None)."""
-        name = Path(source).name
-        if name not in by_name:
+        names = candidates(source)
+        if not names:
             return False, None
-        if name not in prepared:
-            norm_text, idx = _norm_map(by_name[name])
-            prepared[name] = (norm_text, idx, by_name[name])
-        norm_text, idx, raw = prepared[name]
-        hit = _find(norm_text, idx, quote)
-        return True, (raw.count("\n", 0, hit[0]) + 1 if hit else None)
+        for name in names:
+            if name not in prepared:
+                norm_text, idx = _norm_map(files[name])
+                prepared[name] = (norm_text, idx, files[name])
+            norm_text, idx, raw = prepared[name]
+            hit = _find(norm_text, idx, quote)
+            if hit:
+                return True, raw.count("\n", 0, hit[0]) + 1
+        return True, None
 
     drop: set[str] = set()
     warnings: list[str] = []
@@ -390,6 +404,17 @@ def _finding_data(f: dict, check: set[str], drop: set[str], lines: dict[str, int
     return d
 
 
+def _not_labels(report: dict) -> list[str]:
+    """Yer tutucu bulgularındaki "[...]" iç metinleri. Satırda tek başına duran "[Şirket Adı]"
+    bölüm etiketi ("[s.2 | Başlık]") gibi görünür; JS bunları etiket saymasın diye listelenir."""
+    found: dict[str, None] = {}
+    for f in report["findings"]:
+        if f["claim_type"] == "placeholder":
+            for m in re.finditer(r"\[([^\[\]\n]{1,160})\]", f["quote"]):
+                found[m.group(1)] = None
+    return list(found)
+
+
 def _generated(lang: str) -> str:
     today = datetime.date.today()
     return today.strftime("%d.%m.%Y") if lang == "tr" else today.isoformat()
@@ -436,6 +461,7 @@ def build_html(report: dict, text: str | None = None, sources: dict[str, str] | 
         "text": text,
         "spans": [{"start": s.start, "end": s.end, "ids": s.ids, "kind": s.kind} for s in spans],
         "unfound": unfound,
+        "not_labels": _not_labels(report),
         "findings": {f["id"]: _finding_data(f, check_set, drop, lines) for f in report["findings"]},
         "contradictions": _contradictions(report),
         "sections": _sections(report),

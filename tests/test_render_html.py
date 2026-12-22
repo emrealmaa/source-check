@@ -283,3 +283,60 @@ def test_narrow_layout_notes_do_not_overflow_side():
     narrow = css[css.index("@media (max-width:899px)"):]
     narrow = narrow[: narrow.index("\n}\n")]
     assert ".notes{flex:none" in narrow.replace(" ", "")
+
+
+# ---------------------------------------------------------------- aynı adlı kaynaklar (#10)
+
+def _ref(source, quote):
+    return finding(source_refs=[{"source": source, "quote": quote}])
+
+
+def test_check_sources_plain_name_matches_any_disambiguated_file():
+    files = {"a/notlar.md": "birinci dosya\nekip 3 kişi", "b/notlar.md": "ikinci dosya"}
+    # bulgudaki düz "notlar.md" hangisi olduğunu söylemez: alıntı herhangi birinde varsa bulunmuş sayılır
+    _, warnings, lines = check_sources(report(_ref("notlar.md", "ekip 3 kişi")), files)
+    assert warnings == [] and lines == {"F1:0": 2}
+    _, warnings, _ = check_sources(report(_ref("notlar.md", "hiçbirinde yok")), files)
+    assert warnings == ["UYARI: source_ref_not_in_source: F1"]
+
+
+def test_check_sources_qualified_name_matches_only_that_file():
+    files = {"a/notlar.md": "birinci dosya", "b/notlar.md": "ekip 3 kişi"}
+    _, warnings, _ = check_sources(report(_ref("a/notlar.md", "ekip 3 kişi")), files)
+    assert warnings == ["UYARI: source_ref_not_in_source: F1"]
+    _, warnings, lines = check_sources(report(_ref("b/notlar.md", "ekip 3 kişi")), files)
+    assert warnings == [] and lines == {"F1:0": 1}
+
+
+def test_check_sources_unqualified_files_unchanged():
+    _, warnings, lines = check_sources(report(_ref("C:\\x\\notlarim.txt", "3 kişiyiz")),
+                                       {"notlarim.txt": "biz 3 kişiyiz"})
+    assert warnings == [] and lines == {"F1:0": 1}
+
+
+def test_print_css_decoration_shorthand_does_not_reset_thickness():
+    css = (ASSETS / "report.css").read_text(encoding="utf-8")
+    block = css[css.index("@media print"):]
+    # "text-decoration:" kısaltması kalınlığı sıfırlar; .c'deki 1.5px ezilir, kesikli/dalgalı çizgi incelir
+    assert not re.search(r"\.c\.k-[^{]*\{[^}]*text-decoration:", block)
+    for kind, style in (("false", "wavy"), ("not_found", "dashed"), ("contradiction", "double")):
+        rule = re.search(r"\.c\.k-%s[^{]*\{([^}]*)\}" % kind, block).group(1)
+        assert f"text-decoration-style:{style}" in rule
+
+
+# ---------------------------------------------------------------- yer tutucu etiket sanılmasın (#10)
+
+def test_lone_placeholder_line_is_not_a_section_label():
+    ph = finding(id="F1", quote="[Şirket Adı]", claim_type="placeholder", origin="not_checked", source_refs=[])
+    data = embedded(build_html(report(ph), "[s.1 | Giriş]\n[Şirket Adı]\nmetin"))
+    # JS yalnızca satır başı-sonu [..] olanları bölüm etiketi sayar; yer tutucu metni hariç tutulur
+    assert data["not_labels"] == ["Şirket Adı"]
+
+
+def test_not_labels_empty_without_placeholders():
+    assert embedded(build_html(report(finding()), "metin"))["not_labels"] == []
+
+
+def test_js_skips_labels_listed_in_not_labels():
+    js = (ASSETS / "report.js").read_text(encoding="utf-8")
+    assert "D.not_labels" in js

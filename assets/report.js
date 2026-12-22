@@ -89,7 +89,7 @@
     }
     var t = D.text, box = $('text'), pos = 0;
     var labels = [], re = /^\[([^\[\]\n]{1,160})\]$/gm, m;
-    while ((m = re.exec(t))) labels.push({ start: m.index, end: m.index + m[0].length, label: m[1] });
+    while ((m = re.exec(t))) if ((D.not_labels || []).indexOf(m[1]) < 0) labels.push({ start: m.index, end: m.index + m[0].length, label: m[1] });
     function plain(a, b) {
       labels.forEach(function (l) {
         if (l.start < a || l.end > b) return;

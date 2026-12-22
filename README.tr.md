@@ -2,6 +2,8 @@
 
 **AI'ın belgene senin haberin olmadan eklediği şeyleri bulur, içindeki bilgileri de internetten doğrular.**
 
+[![Latest release](https://img.shields.io/github/v/release/emrealmaa/source-check)](https://github.com/emrealmaa/source-check/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 [English README](README.md)
 
 Hibe başvurusu, rapor, CV gibi AI yardımıyla yazılmış belgeler için bir Claude skill'i. Belgedeki her somut iddiayı senin kaynaklarınla karşılaştırır ve rapor verir. Belgeye dokunmaz.
@@ -128,7 +130,17 @@ py -m pytest
 py evals/score.py evals/cases/<vaka> <findings.json>
 ```
 
-`evals/cases` altında beklenen sonuçlarıyla dört sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
+`evals/cases` altında beklenen sonuçlarıyla beş sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
+
+## Katkı
+
+Hata bildirimi ve pull request'ler açık. Büyük değişiklikler için önce bir issue aç.
+
+- **Issue'ya ya da pull request'e asla gerçek bir belge veya gerçek notlarını ekleme.** Sorunu küçük, uydurma bir örnekle göster.
+- Gerçek veri içeren test vakaları git'in yok saydığı `evals/private/` klasörüne girer. `evals/cases/` altına yalnızca sentetik vakalar konur.
+- Pull request açmadan önce `py -m pytest` çalıştır.
+
+Güvenlik sorununu gizli bildirmek için [SECURITY.md](SECURITY.md) dosyasına bak.
 
 ## Lisans
 

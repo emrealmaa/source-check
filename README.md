@@ -2,6 +2,8 @@
 
 **Finds what AI added to your document without you knowing, and fact-checks the rest on the web.**
 
+[![Latest release](https://img.shields.io/github/v/release/emrealmaa/source-check)](https://github.com/emrealmaa/source-check/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 [Türkçe README](README.tr.md)
 
 A Claude skill for grant applications, reports, CVs and any other document an AI helped you write. It compares every concrete claim with your own sources and gives you a report. It never edits the document.
@@ -128,7 +130,17 @@ python -m pytest
 python evals/score.py evals/cases/<case> <findings.json>
 ```
 
-`evals/cases` holds four synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
+`evals/cases` holds five synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Please open an issue first for larger changes.
+
+- **Never attach a real document or your real notes** to an issue or pull request. Reproduce the problem with a small made-up example instead.
+- Test cases with real data belong in `evals/private/`, which git ignores. Only synthetic cases go into `evals/cases/`.
+- Run `python -m pytest` before you open a pull request.
+
+To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 

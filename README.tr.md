@@ -109,7 +109,7 @@ Tarayıcıda açılır. Belgeyi ve kaynaklarını bırak, düğmeye bas; HTML ra
 - **Maliyet ve süre:** her kontrol kendi Claude kullanımından harcar ve genelde birkaç dakikadan kısa sürer.
 - **Claude arkada ne yapabilir:** yalnızca o kontrolün klasöründeki dosyaları okuyup yazar ve web'de arar. Komut çalıştıramaz, başka dosyalara bakamaz, bağlı hesaplarını kullanamaz.
 - **Sınırlar:** 1 belge ve en fazla 20 kaynak, dosya başına 25 MB, `.docx`, `.pdf`, `.md` ya da `.txt`. Metin katmanı olmayan taranmış PDF, Claude çalışmadan reddedilir.
-- **Web doğrulaması:** Claude, bilgileri doğrulamak için belgenin kısa parçalarını web aramasına ve sayfa açmaya gönderir. İçine gizli talimat konmuş bir belge, Claude'un kaynak içeriğini bir web sitesine göndermesini deneyebilir. Yalnızca güvendiğin belgeleri kontrol et ya da web erişimi olmayan Claude sohbet skill'ini kullan.
+- **Web doğrulaması:** Claude, bilgileri doğrulamak için belgenin kısa parçalarıyla yalnızca web araması yapar. Web sayfası açma aracı (WebFetch) kapalıdır, böylece belgeye gizli talimat konsa bile Claude kaynak içeriğini bir siteye gönderemez. Arama sorguları arama motoruna gider; çok gizli bir belgeyi kontrol ediyorsan bunu göz önünde bulundur. Bu yüzden bazı bilgiler ❓ doğrulanamadı çıkabilir.
 
 ## Yapmadıkları
 

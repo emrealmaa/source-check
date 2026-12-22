@@ -4,7 +4,8 @@ Kullanım: python scripts/app.py
 
 Yalnızca 127.0.0.1'e bağlanır. Açılışta rastgele bir anahtar üretilir; adres
 `?key=` ile açılır, anahtar çereze yazılır. Her istekte çerez ve Host başlığı
-denetlenir, tutmazsa 403 (DNS rebinding / CSRF koruması).
+denetlenir, tutmazsa 403 (DNS rebinding / CSRF koruması). Durum değiştiren isteklerde
+Origin başlığı varsa kendi adresimiz olmalı.
 Bu dosya sunucuyu ve yüklemeyi içerir; kontrolü çalıştırma (`start`, `cancel`)
 `app_runner.py`'dedir.
 """
@@ -16,6 +17,7 @@ import os
 import re
 import secrets
 import sys
+import time
 import webbrowser
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
@@ -32,10 +34,12 @@ ALLOWED_EXT = {".docx", ".pdf", ".md", ".txt"}
 MAX_BYTES = 25 * 1024 * 1024
 MAX_SOURCES = 20
 MAX_NAME = 120
+DRAIN_CAP = 1024 * 1024  # erken reddedilen isteğin okunup atılacak en çok gövdesi
+DRAIN_TIMEOUT = 2.0
 COOKIE = "sc_key"
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; "
-       "font-src 'self' data:; img-src 'self' data:; frame-src 'self'")
+       "font-src 'self' data:; img-src 'self' data:; frame-src 'self'; frame-ancestors 'self'")
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -45,6 +49,7 @@ CONTENT_TYPES = {
 PLACEHOLDER = ("<!doctype html><html lang=\"tr\"><meta charset=\"utf-8\"><title>Kaynak Kontrol</title>"
                "<body><h1>Kaynak Kontrol</h1><p>Arayüz dosyaları henüz yok.</p></body></html>")
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+PASTE_LABEL = "Yapıştırılan metin"
 JOB_ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{1,16}$")
 
 
@@ -57,10 +62,27 @@ def safe_name(name: str) -> str:
     stem, dot, ext = last.rpartition(".")
     if not dot:
         stem, ext = last, ""
-    if stem.upper() in RESERVED:
+    # CON, "con .md", "CON.txt", "nul." gibi adlar Windows'ta cihaz adıdır; ilk noktadan önceki
+    # kısım sondaki boşluk/noktalarla birlikte karşılaştırılır
+    if stem.split(".")[0].rstrip(" ").upper() in RESERVED:
         stem = "_" + stem
+    stem = stem.rstrip(" .")
     ext = ("." + ext) if ext else ""
     return stem[: MAX_NAME - len(ext)] + ext if stem else "dosya" + ext
+
+
+def _write_unique(folder: Path, name: str, body: bytes) -> str:
+    """Dosyayı yazar; ad doluysa `ad (2).md`, `ad (3).md` diye çoğaltır (üzerine yazmaz)."""
+    stem, ext = Path(name).stem, Path(name).suffix
+    n = 1
+    while True:
+        cand = name if n == 1 else f"{stem[: MAX_NAME - len(ext) - len(f' ({n})')]} ({n}){ext}"
+        try:
+            with open(folder / cand, "xb") as f:  # "x": aynı anda gelen iki istek de çakışmaz
+                f.write(body)
+            return cand
+        except FileExistsError:
+            n += 1
 
 
 def _same(a: str, b: str) -> bool:
@@ -83,6 +105,7 @@ class Job:
     log_tail: list[str] = field(default_factory=list)
     headline: str | None = None
     doc_name: str | None = None
+    doc_label: str | None = None  # arayüzde gösterilecek ad (yapıştırılan metin için)
     no_sources: bool = False
     started: float | None = None
 
@@ -103,7 +126,7 @@ class Job:
     def public(self) -> dict:
         done = 5 if self.state == "done" else max(self.step - 1, 0)
         return {"state": self.state, "step": self.step, "steps_done": done, "error": self.error,
-                "log_tail": self.log_tail, "headline": self.headline, "doc_name": self.doc_name,
+                "log_tail": self.log_tail, "headline": self.headline, "doc_name": self.doc_label or self.doc_name,
                 "no_sources": self.no_sources}
 
 
@@ -157,8 +180,45 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # --- yanıt yardımcıları ---
+    def _drain(self) -> None:
+        """Okunmamış istek gövdesini (sınırlı) okuyup atar.
+
+        Gövde okunmadan yanıt verip bağlantıyı kapatmak istemcide bağlantı sıfırlanmasına
+        (RST) yol açar ve 400/413 yanıtı görünmez. Küçük gövde okunup atılır. DRAIN_CAP'ten
+        büyükse gövde okunmaz (dev yükü boşuna çekmeyiz), yanıt `Connection: close` ile
+        gider; tarayıcı bu durumda yine sıfırlanma görebilir, bu yüzden arayüz boyutu
+        gönderimden önce kendisi denetler.
+        """
+        if getattr(self, "_body_done", True):
+            return
+        self._body_done = True
+        raw = self.headers.get("Content-Length")
+        if raw is None or not (raw.isascii() and raw.isdigit()):
+            return
+        n = int(raw)
+        if n > DRAIN_CAP:
+            self.close_connection = True
+            return
+        deadline = time.monotonic() + DRAIN_TIMEOUT  # toplam süre; damlatan istemci tutamaz
+        try:
+            while n > 0:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    self.close_connection = True
+                    return
+                self.connection.settimeout(left)
+                chunk = self.rfile.read1(min(n, 64 * 1024))
+                if not chunk:
+                    break
+                n -= len(chunk)
+        except OSError:
+            self.close_connection = True
+
     def _send(self, status: int, body: bytes, ctype: str, extra: dict | None = None, csp: bool = False):
+        self._drain()
         self.send_response(status)
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -194,9 +254,20 @@ class Handler(BaseHTTPRequestHandler):
             return "redirect"
         return False
 
+    def _origin_ok(self) -> bool:
+        """Durum değiştiren isteklerde Origin varsa kendi adresimiz olmalı (başka sitenin formu/fetch'i)."""
+        origin = self.headers.get("Origin")
+        if origin is None:  # curl, testler
+            return True
+        port = self.server.server_address[1]
+        return origin in (f"http://127.0.0.1:{port}", f"http://localhost:{port}")
+
     def _dispatch(self, method: str) -> None:
+        self._body_done = method not in ("POST", "PUT")  # gövde beklenen istekler
         parts = urlsplit(self.path)
         query = parse_qs(parts.query)
+        if self.command not in ("GET", "HEAD") and not self._origin_ok():
+            return self._err(403, "Erişim reddedildi")
         auth = self._authorized(query)
         if not auth:
             return self._err(403, "Erişim reddedildi")
@@ -254,10 +325,10 @@ class Handler(BaseHTTPRequestHandler):
         out = []
         for d in sorted((p for p in root.iterdir() if p.is_dir()), reverse=True) if root.is_dir() else []:
             job = find_job(d.name)
-            if job:
-                out.append({"id": job.id, "state": job.state, "doc_name": job.doc_name,
+            if job and job.state != "idle":  # hiç başlatılmamış işler geçmişi doldurmasın
+                out.append({"id": job.id, "state": job.state, "doc_name": job.doc_label or job.doc_name,
                             "headline": job.headline, "started": job.started,
-                            "has_report": (d / "report.html").is_file()})
+                            "has_report": job.state == "done" and (d / "report.html").is_file()})
         return out[:50]
 
     def _report(self, job_id: str, name: str, query: dict) -> None:
@@ -315,13 +386,14 @@ class Handler(BaseHTTPRequestHandler):
     def _read_body(self, limit: int) -> bytes | None:
         """Gövdeyi okur; Content-Length yoksa 411, limit aşılırsa 413 yanıtlar ve None döner."""
         raw = self.headers.get("Content-Length")
-        if raw is None or not raw.isdigit():
+        if raw is None or not (raw.isascii() and raw.isdigit()):
             self._err(411, "Content-Length gerekli")
             return None
         n = int(raw)
         if n > limit:
             self._err(413, "Dosya çok büyük (en fazla 25 MB)")
             return None
+        self._body_done = True
         return self.rfile.read(n)
 
     def _check_editable(self, job: Job) -> bool:
@@ -344,13 +416,12 @@ class Handler(BaseHTTPRequestHandler):
         if role == "doc":
             if existing:
                 return self._err(400, "Zaten bir belge var")
-        else:
-            if name not in {p.name for p in existing} and len(existing) >= MAX_SOURCES:
-                return self._err(400, f"En fazla {MAX_SOURCES} kaynak yüklenebilir")
+        elif len(existing) >= MAX_SOURCES:
+            return self._err(400, f"En fazla {MAX_SOURCES} kaynak yüklenebilir")
         body = self._read_body(MAX_BYTES)
         if body is None:
             return
-        (folder / name).write_bytes(body)
+        name = _write_unique(folder, name, body)
         if role == "doc":
             job.doc_name = name
             job.save()
@@ -371,7 +442,8 @@ class Handler(BaseHTTPRequestHandler):
         if not text.strip():
             return self._err(400, "Metin boş")
         (job.dir / "belge" / "belge.md").write_text(text, encoding="utf-8")
-        job.doc_name = "belge.md"
+        job.doc_name = "belge.md"  # claude'a giden gerçek ad
+        job.doc_label = PASTE_LABEL
         job.save()
         self._json(200, {"name": "belge.md", "size": len(body)})
 
@@ -394,6 +466,7 @@ def _utf8_stdio(*streams) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _utf8_stdio(sys.stdout, sys.stderr)
+    app_runner.print_warnings()
     server, url = make_server()
     print(f"Kaynak Kontrol açıldı: {url}\nKapatmak için Ctrl+C.")
     try:

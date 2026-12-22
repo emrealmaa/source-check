@@ -264,18 +264,20 @@ def test_upload_paste_and_file_exclusive(client):
     jid2 = client.new_job()
     assert client.put_text(jid2)[0] == 200
     assert client.put_file(jid2, "doc", "belge.docx")[0] == 400
-    assert client.status(jid2)["doc_name"] == "belge.md"
+    assert client.status(jid2)["doc_name"] == "Yapıştırılan metin"
 
 
 def test_upload_second_doc_rejected(client):
     jid = client.new_job()
     assert client.put_file(jid, "doc", "a.md", b"x")[0] == 200
-    assert client.put_file(jid, "doc", "b.md")[0] == 400
+    status, data = client.put_file(jid, "doc", "b.md")
+    assert status == 400 and data["error"] == "Zaten bir belge var"
 
 
 def test_paste_empty_text_rejected(client):
     jid = client.new_job()
-    assert client.put_text(jid, "   \n")[0] == 400
+    status, data = client.put_text(jid, "   \n")
+    assert status == 400 and data["error"] == "Metin boş"
 
 
 def test_source_limit(client):
@@ -284,13 +286,14 @@ def test_source_limit(client):
         assert client.put_file(jid, "source", f"k{i}.txt", b"x")[0] == 200
     status, data = client.put_file(jid, "source", "fazla.txt")
     assert status == 400 and str(app.MAX_SOURCES) in data["error"]
-    assert client.put_file(jid, "source", "k0.txt", b"yeni")[0] == 200  # aynı adı değiştirmek serbest
+    assert client.put_file(jid, "source", "k0.txt", b"yeni")[0] == 400  # aynı ad artık yeni dosya sayılır
     assert len(list((app.runs_root() / jid / "kaynaklar").iterdir())) == app.MAX_SOURCES
 
 
 def test_upload_bad_role(client):
     jid = client.new_job()
-    assert client.put_file(jid, "evil", "a.md")[0] == 400
+    status, data = client.put_file(jid, "evil", "a.md")
+    assert status == 400 and data["error"] == "role doc ya da source olmalı"
 
 
 # ---------------------------------------------------------------- erişim
@@ -679,8 +682,8 @@ def test_runs_list_headline(client):
     runs = {r["id"]: r for r in body["runs"]}
     assert runs[jid]["headline"] == "1 yere bakman lazım"
     assert runs[jid]["state"] == "done" and runs[jid]["has_report"] is True
-    assert runs[jid]["doc_name"] == "belge.md"
-    assert runs[idle]["has_report"] is False and runs[idle]["headline"] is None
+    assert runs[jid]["doc_name"] == "Yapıştırılan metin"
+    assert idle not in runs  # hiç başlatılmamış iş geçmişte yok
 
 
 # ---------------------------------------------------------------- son inceleme düzeltmeleri
@@ -736,3 +739,228 @@ def test_drop_zone_dragover_does_not_reach_document():
     start = js.index('zone.addEventListener("dragover"')
     handler = js[start: js.index("});", start)]
     assert "e.stopPropagation()" in handler
+
+
+# ---------------------------------------------------------------- #10 küçük sorunlar
+
+def _put_raw(client, path, body):
+    """Gövdeyi tamamen gönderir (erken red sonrası bağlantı sıfırlanmamalı)."""
+    conn = http.client.HTTPConnection("127.0.0.1", client.port, timeout=10)
+    try:
+        conn.request("PUT", path, body=body, headers={
+            "Host": f"127.0.0.1:{client.port}", "Cookie": f"{app.COOKIE}={client.key}"})
+        resp = conn.getresponse()
+        data = resp.read()
+        return resp.status, json.loads(data) if data else None
+    finally:
+        conn.close()
+
+
+def test_early_reject_with_body_returns_clean_error(client):
+    jid = client.new_job()
+    body = b"x" * (900 * 1024)
+    for _ in range(10):
+        status, data = _put_raw(client, f"/api/jobs/{jid}/files?role=doc&name=x.exe", body)
+        assert status == 400 and "Desteklenmeyen" in data["error"]
+        status, data = _put_raw(client, f"/api/jobs/{jid}/files?role=evil&name=a.md", body)
+        assert status == 400
+
+
+def test_job_slot_frees_when_terminal_state_saved(client, monkeypatch):
+    seen = []
+    real = app_runner._save
+
+    def spy(job):
+        real(job)
+        if job.state in ("done", "error", "cancelled"):
+            with app_runner.LOCK:
+                seen.append(app_runner.CURRENT["job"])
+
+    monkeypatch.setattr(app_runner, "_save", spy)
+    jid, data = run_job(client)
+    assert data["state"] == "done"
+    assert seen and seen[-1] is None  # son durum yazılır yazılmaz yuva boş
+    second = client.new_job()
+    client.put_text(second)
+    assert client.start(second)[0] == 200
+    client.wait(second)
+
+
+def test_origin_foreign_rejected(client):
+    jid = client.new_job()
+    status, _, _ = client.request("POST", "/api/jobs", headers={"Origin": "http://evil.example"})
+    assert status == 403
+    status, _, _ = client.request("PUT", f"/api/jobs/{jid}/text", b"x", headers={"Origin": "null"})
+    assert status == 403
+    own = f"http://127.0.0.1:{client.port}"
+    assert client.request("POST", "/api/jobs", headers={"Origin": own})[0] == 200
+    assert client.request("POST", "/api/jobs", headers={"Origin": f"http://localhost:{client.port}"})[0] == 200
+    assert client.request("POST", "/api/jobs")[0] == 200  # Origin yok: serbest
+    assert client.request("GET", "/api/runs", headers={"Origin": "http://evil.example"})[0] == 200
+
+
+def test_html_csp_has_frame_ancestors(client):
+    status, headers, _ = client.request("GET", "/")
+    assert "frame-ancestors 'self'" in headers["Content-Security-Policy"]
+    assert headers["Content-Security-Policy"] == app.CSP
+
+
+def test_report_iframe_hidden_until_loaded():
+    root = Path(app_runner.SKILL_DIR) / "assets" / "app"
+    js = (root / "app.js").read_text(encoding="utf-8")
+    assert 'addEventListener("load"' in js and "reportReady" in js
+    assert 'classList.add("loading")' in js and 'classList.remove("loading")' in js
+    assert "report.hidden" not in js  # display:none rapor betiğinin ölçümünü bozar
+    css = (root / "app.css").read_text(encoding="utf-8")
+    assert ".report.loading{visibility:hidden}" in css
+
+
+def test_safe_name_reserved_variants():
+    assert app.safe_name("con .md") == "_con.md"
+    assert app.safe_name("CON.txt") == "_CON.txt"
+    assert app.safe_name("nul..txt") == "_nul.txt"
+    assert app.safe_name("com1 .pdf") == "_com1.pdf"
+    assert app.safe_name("nul.") == "_nul"
+    assert app.safe_name("console.md") == "console.md"
+
+
+def test_idle_jobs_do_not_fill_history(client):
+    done, _ = run_job(client)
+    for _ in range(55):
+        client.new_job()
+    runs = client.json("GET", "/api/runs")[1]["runs"]
+    assert done in {r["id"] for r in runs}
+    assert all(r["state"] != "idle" for r in runs)
+
+
+def test_runs_has_report_only_when_done(client, monkeypatch):
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "no_findings")
+    jid, data = run_job(client)
+    assert data["state"] == "error"
+    (app.runs_root() / jid / "report.html").write_text("x", encoding="utf-8")
+    runs = {r["id"]: r for r in client.json("GET", "/api/runs")[1]["runs"]}
+    assert runs[jid]["has_report"] is False
+
+
+def test_runner_warning_deferred_until_utf8_fix(monkeypatch, capsys):
+    # İçe aktarmada yazılırsa UTF-8 düzeltmesinden önce basılır (cp1252'de 'ı' çöker)
+    monkeypatch.setenv("SOURCE_CHECK_CLAUDE", "json değil")
+    monkeypatch.setattr(app_runner, "WARNINGS", [])
+    assert app_runner._claude_cmd() == ["claude"]
+    assert capsys.readouterr().err == ""
+    app_runner.print_warnings()
+    assert "SOURCE_CHECK_CLAUDE" in capsys.readouterr().err
+    app_runner.print_warnings()  # bir kez basılır
+    assert capsys.readouterr().err == ""
+
+
+def test_no_readable_sources_html_agrees_with_prompt(client, monkeypatch):
+    seen = {}
+    real = render_html.build_html
+
+    def spy(report, text=None, sources=None):
+        seen["sources"] = sources
+        return real(report, text, sources)
+
+    monkeypatch.setattr(render_html, "build_html", spy)
+    jid = client.new_job()
+    client.put_text(jid)
+    client.put_file(jid, "source", "bos.md", b"   \n")  # metin yok, atlanır
+    client.put_file(jid, "source", "bozuk.pdf", b"pdf degil")  # okunamaz, atlanır
+    assert client.start(jid)[0] == 200
+    assert client.wait(jid)["state"] == "done"
+    assert seen["sources"] is None  # istem "kaynak yok" derken HTML kaynak listelemesin
+
+
+def test_paste_shows_display_name(client):
+    jid = client.new_job()
+    assert client.put_text(jid)[0] == 200
+    assert client.status(jid)["doc_name"] == "Yapıştırılan metin"
+    assert (app.runs_root() / jid / "belge" / "belge.md").is_file()  # claude'a giden gerçek ad
+    assert app.Job.load(app.runs_root() / jid).doc_name == "belge.md"
+    client.start(jid)
+    client.wait(jid)
+    runs = {r["id"]: r for r in client.json("GET", "/api/runs")[1]["runs"]}
+    assert runs[jid]["doc_name"] == "Yapıştırılan metin"
+
+
+def test_duplicate_source_names_deduped(client):
+    jid = client.new_job()
+    # "a?.md" ve "a*.md" ikisi de "a_.md" olur
+    assert client.put_file(jid, "source", "a?.md", b"bir")[1]["name"] == "a_.md"
+    assert client.put_file(jid, "source", "a*.md", b"iki")[1]["name"] == "a_ (2).md"
+    assert client.put_file(jid, "source", "a|.md", b"uc")[1]["name"] == "a_ (3).md"
+    folder = app.runs_root() / jid / "kaynaklar"
+    assert sorted(p.name for p in folder.iterdir()) == ["a_ (2).md", "a_ (3).md", "a_.md"]
+
+
+def test_non_ascii_digit_content_length_does_not_crash(client):
+    # "²" (Latin-1 0xB2) str.isdigit() için True ama int() ValueError verir
+    for cookie in (True, False):  # False: 403 yolu (gövde okunmadan reddedilir)
+        conn = http.client.HTTPConnection("127.0.0.1", client.port, timeout=10)
+        try:
+            conn.putrequest("PUT", "/api/jobs/x/text", skip_host=True)
+            conn.putheader("Host", f"127.0.0.1:{client.port}")
+            if cookie:
+                conn.putheader("Cookie", f"{app.COOKIE}={client.key}")
+            conn.putheader("Content-Length", "\xb2")
+            conn.endheaders()
+            assert conn.getresponse().status in (403, 404, 411)
+        finally:
+            conn.close()
+
+
+def test_drain_has_overall_deadline(client, monkeypatch):
+    # Yavaş damlatan istemci iş parçacığını DRAIN_TIMEOUT'tan uzun tutamaz
+    monkeypatch.setattr(app, "DRAIN_TIMEOUT", 0.5)
+    jid = client.new_job()
+    conn = http.client.HTTPConnection("127.0.0.1", client.port, timeout=10)
+    t0 = time.monotonic()
+    try:
+        conn.putrequest("PUT", f"/api/jobs/{jid}/files?role=evil&name=a.md", skip_host=True)
+        conn.putheader("Host", f"127.0.0.1:{client.port}")
+        conn.putheader("Cookie", f"{app.COOKIE}={client.key}")
+        conn.putheader("Content-Length", "1000")
+        conn.endheaders()
+        done = threading.Event()
+
+        def drip():
+            try:
+                for _ in range(40):
+                    if done.is_set():
+                        return
+                    conn.sock.sendall(b"x")
+                    time.sleep(0.2)
+            except OSError:
+                pass
+
+        threading.Thread(target=drip, daemon=True).start()
+        resp = conn.getresponse()
+        assert resp.status == 400
+        assert resp.getheader("Connection") == "close"
+        done.set()
+    finally:
+        conn.close()
+    assert time.monotonic() - t0 < 3
+
+
+def test_old_job_timer_does_not_kill_new_job(env):
+    old, new = app.new_job(), app.new_job()
+    killed = []
+
+    class P:
+        pid = 1
+
+        def poll(self):
+            return None
+
+    app_runner.CURRENT.update(job=new, proc=P(), cancel=False, timeout=False)
+    try:
+        import unittest.mock as mock
+        with mock.patch.object(app_runner, "_kill", lambda proc: killed.append(proc)):
+            app_runner._on_timeout(old)  # eski işin zamanlayıcısı
+            assert not killed and app_runner.CURRENT["timeout"] is False
+            app_runner._on_timeout(new)
+            assert killed and app_runner.CURRENT["timeout"] is True
+    finally:
+        app_runner.CURRENT.update(job=None, proc=None, cancel=False, timeout=False)

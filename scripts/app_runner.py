@@ -42,6 +42,16 @@ ERR_TIMEOUT = "Zaman aşımı (20 dakika)"
 ERR_BUSY = "Bir kontrol zaten sürüyor"
 
 
+# İçe aktarma sırasında stderr'e yazılmaz (UTF-8 düzeltmesi henüz yapılmamış olabilir); uyarılar
+# burada birikir, `print_warnings` çıktı ayarlandıktan sonra basar.
+WARNINGS: list[str] = []
+
+
+def print_warnings() -> None:
+    while WARNINGS:
+        print(WARNINGS.pop(0), file=sys.stderr)
+
+
 def _claude_cmd() -> list[str]:
     raw = os.environ.get("SOURCE_CHECK_CLAUDE")
     if raw:
@@ -51,7 +61,7 @@ def _claude_cmd() -> list[str]:
             cmd = None
         if isinstance(cmd, list) and cmd and all(isinstance(c, str) for c in cmd):
             return cmd
-        print("UYARI: SOURCE_CHECK_CLAUDE bir JSON dizi olmalı; 'claude' kullanılıyor", file=sys.stderr)
+        WARNINGS.append("UYARI: SOURCE_CHECK_CLAUDE bir JSON dizi olmalı; 'claude' kullanılıyor")
     return ["claude"]
 
 
@@ -227,11 +237,24 @@ def tail_lines(event: dict) -> list[str]:
 
 # --- iş ------------------------------------------------------------------
 
+def _release(job) -> None:
+    """Yuvayı yalnızca bu işe aitse boşaltır (yeni başlamış başka işin yuvasına dokunmaz)."""
+    with LOCK:
+        if CURRENT["job"] is job:
+            CURRENT.update(job=None, proc=None, cancel=False, timeout=False)
+
+
 def _save(job) -> None:
-    """Windows'ta okuyan bir istek job.json'u kısa süre kilitleyebilir; birkaç kez dener."""
+    """Windows'ta okuyan bir istek job.json'u kısa süre kilitleyebilir; birkaç kez dener.
+
+    Son durum (done/error/cancelled) yazılır yazılmaz yuva boşalır; arayüz durumu görüp
+    hemen yeni iş başlatınca 409 almaz.
+    """
     for attempt in range(20):
         try:
             job.save()
+            if job.state in ("done", "error", "cancelled"):
+                _release(job)
             return
         except PermissionError:
             if attempt == 19:
@@ -317,8 +340,11 @@ def _stopped(job) -> bool:
     return cancel or timeout
 
 
-def _on_timeout() -> None:
+def _on_timeout(job) -> None:
+    """Zamanlayıcı kendi işine bağlı: yuva başka işe geçtiyse (yeni iş başladıysa) dokunmaz."""
     with LOCK:
+        if CURRENT["job"] is not job:
+            return
         CURRENT["timeout"] = True
         proc = CURRENT["proc"]
     if proc is not None:
@@ -489,7 +515,8 @@ def _render(job, report: dict, text: str) -> None:
         _note(job, _short(str(exc)))
         return _fail(job, ERR_INVALID)
     (job.dir / "report.md").write_bytes(md.encode("utf-8"))
-    paths = [] if job.no_sources else [str(job.dir / "kaynaklar" / n) for n in _sources(job)]
+    # İstemle aynı küme: yalnızca metni çıkarılabilen kaynaklar; hiçbiri yoksa HTML'e kaynak verilmez
+    paths = [] if job.no_sources else [str(job.dir / "kaynaklar" / n) for n in _readable_sources(job)]
     sources = render_report._read_sources(paths)  # bozuk kaynak atlanır
     html = render_html.build_html(report, text, sources or None)
     (job.dir / "report.html").write_bytes(html.encode("utf-8"))
@@ -527,7 +554,7 @@ def _analyse(job) -> dict | None:
 
 def run_job(job) -> None:
     """Thread içinde: extract → claude (+ düzeltme turları) → validate → render → headline → done."""
-    timer = threading.Timer(TIMEOUT_S, _on_timeout)
+    timer = threading.Timer(TIMEOUT_S, _on_timeout, args=(job,))
     timer.daemon = True
     timer.start()
     try:
@@ -556,5 +583,4 @@ def run_job(job) -> None:
             pass
     finally:
         timer.cancel()
-        with LOCK:
-            CURRENT.update(job=None, proc=None, cancel=False, timeout=False)
+        _release(job)

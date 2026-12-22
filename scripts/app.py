@@ -60,8 +60,11 @@ def safe_name(name: str) -> str:
     stem, dot, ext = last.rpartition(".")
     if not dot:
         stem, ext = last, ""
-    if stem.upper() in RESERVED:
+    # CON, "con .md", "CON.txt", "nul." gibi adlar Windows'ta cihaz adıdır; ilk noktadan önceki
+    # kısım sondaki boşluk/noktalarla birlikte karşılaştırılır
+    if stem.split(".")[0].rstrip(" ").upper() in RESERVED:
         stem = "_" + stem
+    stem = stem.rstrip(" .")
     ext = ("." + ext) if ext else ""
     return stem[: MAX_NAME - len(ext)] + ext if stem else "dosya" + ext
 
@@ -300,10 +303,10 @@ class Handler(BaseHTTPRequestHandler):
         out = []
         for d in sorted((p for p in root.iterdir() if p.is_dir()), reverse=True) if root.is_dir() else []:
             job = find_job(d.name)
-            if job:
+            if job and job.state != "idle":  # hiç başlatılmamış işler geçmişi doldurmasın
                 out.append({"id": job.id, "state": job.state, "doc_name": job.doc_name,
                             "headline": job.headline, "started": job.started,
-                            "has_report": (d / "report.html").is_file()})
+                            "has_report": job.state == "done" and (d / "report.html").is_file()})
         return out[:50]
 
     def _report(self, job_id: str, name: str, query: dict) -> None:

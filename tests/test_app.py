@@ -683,7 +683,7 @@ def test_runs_list_headline(client):
     assert runs[jid]["headline"] == "1 yere bakman lazım"
     assert runs[jid]["state"] == "done" and runs[jid]["has_report"] is True
     assert runs[jid]["doc_name"] == "belge.md"
-    assert runs[idle]["has_report"] is False and runs[idle]["headline"] is None
+    assert idle not in runs  # hiç başlatılmamış iş geçmişte yok
 
 
 # ---------------------------------------------------------------- son inceleme düzeltmeleri
@@ -810,3 +810,30 @@ def test_report_iframe_hidden_until_loaded():
     js = (root / "app.js").read_text(encoding="utf-8")
     assert 'addEventListener("load"' in js and "report" in js
     assert "reportReady" in js
+
+
+def test_safe_name_reserved_variants():
+    assert app.safe_name("con .md") == "_con.md"
+    assert app.safe_name("CON.txt") == "_CON.txt"
+    assert app.safe_name("nul..txt") == "_nul.txt"
+    assert app.safe_name("com1 .pdf") == "_com1.pdf"
+    assert app.safe_name("nul.") == "_nul"
+    assert app.safe_name("console.md") == "console.md"
+
+
+def test_idle_jobs_do_not_fill_history(client):
+    done, _ = run_job(client)
+    for _ in range(55):
+        client.new_job()
+    runs = client.json("GET", "/api/runs")[1]["runs"]
+    assert done in {r["id"] for r in runs}
+    assert all(r["state"] != "idle" for r in runs)
+
+
+def test_runs_has_report_only_when_done(client, monkeypatch):
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "no_findings")
+    jid, data = run_job(client)
+    assert data["state"] == "error"
+    (app.runs_root() / jid / "report.html").write_text("x", encoding="utf-8")
+    runs = {r["id"]: r for r in client.json("GET", "/api/runs")[1]["runs"]}
+    assert runs[jid]["has_report"] is False

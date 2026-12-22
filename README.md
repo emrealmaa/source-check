@@ -91,6 +91,25 @@ python scripts/render_report.py findings.json report.md --text document.text.txt
 
 `--text` is the document text saved by `scripts/extract_text.py <file> --out document.text.txt`. Put `--sources` last: it takes several files. If a quote Claude gave is not found in your source file, the script prints a warning and hides that "closest note" in the HTML. The file makes no network requests.
 
+## Upload page
+
+If you'd rather not talk to Claude yourself, run a small local page instead:
+
+```bash
+python scripts/app.py
+```
+
+It opens in your browser. Drop in the document and your sources, press the button, and the HTML report opens in the same window. Press Ctrl+C in the terminal to stop it.
+
+![Upload page: document and sources on the left, progress steps while the check runs](docs/demo-app.png)
+
+- **Requirement:** Claude Code installed natively and logged in. The npm `.cmd` shim on Windows is not supported.
+- **Where your files go:** each check gets its own folder under `~/.source-check/runs`. Set `SOURCE_CHECK_HOME` to use another location.
+- **Who can open it:** the page only listens on this computer. Other devices on your network cannot reach it.
+- **Cost and time:** each check uses your own Claude usage and usually takes under a few minutes.
+- **What Claude may do in the background:** read and write files inside that check's folder and search the web. It cannot run commands, open other files or use your connected accounts.
+- **Limits:** one document and up to 20 sources, 25 MB per file, `.docx`, `.pdf`, `.md` or `.txt`. A scanned PDF without a text layer is rejected before Claude runs.
+
 ## What it doesn't do
 
 - Rewrite, correct or restyle your text

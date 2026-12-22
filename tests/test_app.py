@@ -942,3 +942,25 @@ def test_drain_has_overall_deadline(client, monkeypatch):
     finally:
         conn.close()
     assert time.monotonic() - t0 < 3
+
+
+def test_old_job_timer_does_not_kill_new_job(env):
+    old, new = app.new_job(), app.new_job()
+    killed = []
+
+    class P:
+        pid = 1
+
+        def poll(self):
+            return None
+
+    app_runner.CURRENT.update(job=new, proc=P(), cancel=False, timeout=False)
+    try:
+        import unittest.mock as mock
+        with mock.patch.object(app_runner, "_kill", lambda proc: killed.append(proc)):
+            app_runner._on_timeout(old)  # eski işin zamanlayıcısı
+            assert not killed and app_runner.CURRENT["timeout"] is False
+            app_runner._on_timeout(new)
+            assert killed and app_runner.CURRENT["timeout"] is True
+    finally:
+        app_runner.CURRENT.update(job=None, proc=None, cancel=False, timeout=False)

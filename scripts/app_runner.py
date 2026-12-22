@@ -340,8 +340,11 @@ def _stopped(job) -> bool:
     return cancel or timeout
 
 
-def _on_timeout() -> None:
+def _on_timeout(job) -> None:
+    """Zamanlayıcı kendi işine bağlı: yuva başka işe geçtiyse (yeni iş başladıysa) dokunmaz."""
     with LOCK:
+        if CURRENT["job"] is not job:
+            return
         CURRENT["timeout"] = True
         proc = CURRENT["proc"]
     if proc is not None:
@@ -551,7 +554,7 @@ def _analyse(job) -> dict | None:
 
 def run_job(job) -> None:
     """Thread içinde: extract → claude (+ düzeltme turları) → validate → render → headline → done."""
-    timer = threading.Timer(TIMEOUT_S, _on_timeout)
+    timer = threading.Timer(TIMEOUT_S, _on_timeout, args=(job,))
     timer.daemon = True
     timer.start()
     try:

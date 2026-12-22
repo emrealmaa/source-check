@@ -536,10 +536,16 @@
     el.dlHtml.href = `${base}/report.html?download=1`;
     el.dlMd.href = `${base}/report.md?download=1`;
     const src = `${base}/report.html`;
-    if (el.report.getAttribute("src") !== src) el.report.setAttribute("src", src);
+    if (el.report.getAttribute("src") !== src) {
+      el.report.classList.add("loading"); // gizle ama boyutunu koru (rapor betiği ölçüm yapar)
+      el.report.setAttribute("src", src);
+    }
     setTitle(job.doc_name || "Rapor");
     showView("sonuc");
   }
+
+  // iframe'in load olayı: rapor geldi, göster
+  function reportReady() { el.report.classList.remove("loading"); }
 
   function newCheck() {
     resetForm();
@@ -612,6 +618,7 @@
     el.retry.addEventListener("click", retry);
     el.eNew.addEventListener("click", newCheck);
     el.rNew.addEventListener("click", newCheck);
+    el.report.addEventListener("load", reportReady);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && st.view === "kontrol" && !st.pollTimer && !st.polling) poll();
     });

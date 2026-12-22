@@ -578,3 +578,24 @@ def test_cli_no_ignore_warning_with_html(tmp_path):
                           capture_output=True)
     assert proc.returncode == 0
     assert "UYARI" not in proc.stderr.decode("utf-8")
+
+
+def test_read_sources_only_swallows_expected_errors(tmp_path, monkeypatch, capsys):
+    import extract_text
+    import render_report
+    from extract_text import UnreadableFile
+
+    ok = tmp_path / "ok.md"
+    ok.write_text("merhaba", encoding="utf-8")
+    odd = tmp_path / "x.xyz"  # desteklenmeyen tür: ValueError
+    odd.write_text("a", encoding="utf-8")
+    assert render_report._read_sources([str(ok), str(odd), str(tmp_path / "yok.md")]) == {"ok.md": "merhaba"}
+    err = capsys.readouterr().err
+    assert "source_unreadable: x.xyz" in err and "source_unreadable: yok.md" in err
+
+    for exc in (UnreadableFile("bozuk"), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "x")):
+        monkeypatch.setattr(extract_text, "extract", lambda p, e=exc: (_ for _ in ()).throw(e))
+        assert render_report._read_sources([str(ok)]) == {}
+    monkeypatch.setattr(extract_text, "extract", lambda p: (_ for _ in ()).throw(RuntimeError("gerçek hata")))
+    with pytest.raises(RuntimeError):
+        render_report._read_sources([str(ok)])

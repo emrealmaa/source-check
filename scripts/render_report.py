@@ -269,14 +269,16 @@ def _read(path: str) -> str:
 
 def _read_sources(paths: list[str]) -> dict[str, str]:
     """Kaynakları extract_text ile okur (.md/.txt/.docx/.pdf); anahtar özgün dosya adıdır."""
-    from extract_text import extract
+    from extract_text import UnreadableFile, extract
 
     sources: dict[str, str] = {}
     for p in paths:
         name = Path(p).name
         try:
             sources[name] = extract(p).text
-        except Exception:  # bozuk, bulunamayan ya da desteklenmeyen dosya: atla, devam et
+        except (UnreadableFile, OSError, UnicodeDecodeError, ValueError, ImportError):
+            # bozuk, bulunamayan, desteklenmeyen tür ya da eksik kütüphane: atla, devam et;
+            # başka hatalar gerçek bir bug'dır, "okunamadı" arkasına saklanmaz
             print(f"UYARI: source_unreadable: {name}", file=sys.stderr)
     return sources
 

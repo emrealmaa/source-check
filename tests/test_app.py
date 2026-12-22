@@ -764,3 +764,23 @@ def test_early_reject_with_body_returns_clean_error(client):
         assert status == 400 and "Desteklenmeyen" in data["error"]
         status, data = _put_raw(client, f"/api/jobs/{jid}/files?role=evil&name=a.md", body)
         assert status == 400
+
+
+def test_job_slot_frees_when_terminal_state_saved(client, monkeypatch):
+    seen = []
+    real = app_runner._save
+
+    def spy(job):
+        real(job)
+        if job.state in ("done", "error", "cancelled"):
+            with app_runner.LOCK:
+                seen.append(app_runner.CURRENT["job"])
+
+    monkeypatch.setattr(app_runner, "_save", spy)
+    jid, data = run_job(client)
+    assert data["state"] == "done"
+    assert seen and seen[-1] is None  # son durum yazılır yazılmaz yuva boş
+    second = client.new_job()
+    client.put_text(second)
+    assert client.start(second)[0] == 200
+    client.wait(second)

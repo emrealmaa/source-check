@@ -227,11 +227,24 @@ def tail_lines(event: dict) -> list[str]:
 
 # --- iş ------------------------------------------------------------------
 
+def _release(job) -> None:
+    """Yuvayı yalnızca bu işe aitse boşaltır (yeni başlamış başka işin yuvasına dokunmaz)."""
+    with LOCK:
+        if CURRENT["job"] is job:
+            CURRENT.update(job=None, proc=None, cancel=False, timeout=False)
+
+
 def _save(job) -> None:
-    """Windows'ta okuyan bir istek job.json'u kısa süre kilitleyebilir; birkaç kez dener."""
+    """Windows'ta okuyan bir istek job.json'u kısa süre kilitleyebilir; birkaç kez dener.
+
+    Son durum (done/error/cancelled) yazılır yazılmaz yuva boşalır; arayüz durumu görüp
+    hemen yeni iş başlatınca 409 almaz.
+    """
     for attempt in range(20):
         try:
             job.save()
+            if job.state in ("done", "error", "cancelled"):
+                _release(job)
             return
         except PermissionError:
             if attempt == 19:
@@ -556,5 +569,4 @@ def run_job(job) -> None:
             pass
     finally:
         timer.cancel()
-        with LOCK:
-            CURRENT.update(job=None, proc=None, cancel=False, timeout=False)
+        _release(job)

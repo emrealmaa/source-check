@@ -154,6 +154,26 @@ def test_summary_line_tr_en():
     assert summary_line({**clean, "language": "en"}) == "→ Matches your sources."
 
 
+def test_summary_line_not_reassuring_when_something_to_check():
+    rep = report(finding(origin="sourced", world="false", correction="x"))
+    assert to_check(rep)
+    assert "uyumlu" not in summary_line(rep)
+    assert summary_line(rep) == "→ Önce işaretli yerlere bak."
+    assert summary_line({**rep, "language": "en"}) == "→ Check the marked items first."
+
+
+def test_summary_line_without_sources():
+    rep = report(finding(origin="not_checked", source_refs=[]), sources_provided=False, sources=[])
+    assert summary_line(rep) == "→ Kaynak verilmedi: yalnızca web kontrolü yapıldı."
+    assert summary_line({**rep, "language": "en"}) == "→ No sources given: web check only."
+
+
+def test_headline_without_sources_not_clean():
+    rep = report(finding(origin="not_checked", source_refs=[]), sources_provided=False, sources=[])
+    assert headline(rep) == "Kaynak kontrolü yapılamadı"
+    assert headline({**rep, "language": "en"}) == "Source check not possible"
+
+
 # ---------------------------------------------------------------- word_diff
 
 def test_word_diff_marks_both_sides():

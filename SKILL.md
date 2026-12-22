@@ -103,7 +103,7 @@ Sadece dünya bilgisi iddialarında (`statistic`, `regulation`, program ve kurum
 
 `python SKILL_DIR/scripts/render_report.py findings.json <belge-adı>.source-check.md --text <belge-adı>.text.txt --html <belge-adı>.source-check.html --sources <kaynak dosyalar>`
 
-- Markdown yolu findings.json'dan hemen sonra gelir. `--sources` en sona yazılır; kaynak dosyaların yollarını boşlukla sıralar. "bu sohbet" gibi dosyası olmayan kaynakları yazma.
+- Markdown yolu findings.json'dan hemen sonra gelir. `--sources` en sona yazılır; kaynak dosyaların yollarını boşlukla sıralar. "bu sohbet" gibi dosyası olmayan kaynakları yazma. Hiç kaynak dosyası yoksa (yalnızca "bu sohbet" ya da kaynak yok) `--sources` bayrağını tamamen çıkar. `.docx` ve `.pdf` kaynak dosyaları doğrudan `--sources`a verilebilir.
 - Komut raporu hem ekrana basar hem dosyaya yazar. Çıktıyı `>` ile yönlendirme; PowerShell dosyayı bozar.
 - HTML rapor tek dosyadır, internetsiz açılır. `--text` ve `--sources` yalnızca `--html` ile birlikte işe yarar.
 - stderr'de `UYARI:` satırı çıkarsa kullanıcıya aktar. `UYARI: nearest_not_in_source: F3` ise F3'ün `nearest.quote` metni kaynakta bulunamadı ve HTML'de gösterilmedi: alıntıyı kaynaktan birebir düzeltip komutu yeniden çalıştır. `UYARI: source_ref_not_in_source: F5` ise F5'in `source_refs` alıntısı kaynakta bulunamadı; bu yalnızca uyarıdır, kullanıcıya söyle ve alıntıyı kontrol et.

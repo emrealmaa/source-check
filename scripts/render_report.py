@@ -267,6 +267,20 @@ def _read(path: str) -> str:
         return fh.read()
 
 
+def _read_sources(paths: list[str]) -> dict[str, str]:
+    """Kaynakları extract_text ile okur (.md/.txt/.docx/.pdf); anahtar özgün dosya adıdır."""
+    from extract_text import extract
+
+    sources: dict[str, str] = {}
+    for p in paths:
+        name = Path(p).name
+        try:
+            sources[name] = extract(p).text
+        except Exception:  # bozuk, bulunamayan ya da desteklenmeyen dosya: atla, devam et
+            print(f"UYARI: source_unreadable: {name}", file=sys.stderr)
+    return sources
+
+
 def main(argv: list[str]) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -297,22 +311,23 @@ def main(argv: list[str]) -> int:
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1
+    # Markdown önce yazılır: HTML tarafındaki bir hata Markdown raporu kaybettirmesin
+    if args.markdown:
+        Path(args.markdown).write_bytes(text.encode("utf-8"))
+    print(text, end="")
     if args.html:
         from render_html import build_html, check_sources  # döngüsel içe aktarmayı önler
 
         try:
             doc_text = _read(args.text) if args.text else None
-            sources = {p: _read(p) for p in args.sources}
         except OSError as exc:
             print(f"Dosya okunamadı: {exc.filename}", file=sys.stderr)
             return 2
+        sources = _read_sources(args.sources)
         if sources:
             for warning in check_sources(report, sources)[1]:
                 print(warning, file=sys.stderr)
         Path(args.html).write_bytes(build_html(report, doc_text, sources or None).encode("utf-8"))
-    if args.markdown:
-        Path(args.markdown).write_bytes(text.encode("utf-8"))
-    print(text, end="")
     return 0
 
 

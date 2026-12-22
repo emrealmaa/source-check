@@ -156,7 +156,10 @@ def to_check(report: dict) -> list[str]:
 
 def headline(report: dict) -> str:
     n = len(to_check(report))
-    if report["language"] == "tr":
+    tr = report["language"] == "tr"
+    if not n and not report["sources_provided"]:
+        return "Kaynak kontrolü yapılamadı" if tr else "Source check not possible"
+    if tr:
         return f"{n} yere bakman lazım" if n else "Temiz görünüyor"
     return f"{n} things to check" if n else "Looks clean"
 
@@ -167,6 +170,11 @@ def summary_line(report: dict) -> str:
     b = sum(1 for f in items if f["claim_type"] != "commitment" and f["origin"] == "altered")
     tr = report["language"] == "tr"
     if not (a or b):
+        if not report["sources_provided"]:
+            return ("→ Kaynak verilmedi: yalnızca web kontrolü yapıldı." if tr
+                    else "→ No sources given: web check only.")
+        if to_check(report):
+            return "→ Önce işaretli yerlere bak." if tr else "→ Check the marked items first."
         return "→ Kaynaklarınla uyumlu görünüyor." if tr else "→ Matches your sources."
     if tr:
         parts = ([f"{a} taahhüdü sen vermemişsin"] if a else []) + \

@@ -91,6 +91,26 @@ py scripts/render_report.py findings.json rapor.md --text belge.text.txt --html 
 
 `--text`, `scripts/extract_text.py <dosya> --out belge.text.txt` ile kaydedilmiş belge metnidir. `--sources` en sona yazılır; birden fazla dosya alır. Claude'un verdiği bir alıntı kaynak dosyanda bulunamazsa script uyarı basar ve HTML'de o "en yakın not" gösterilmez. Dosya hiçbir ağ isteği yapmaz.
 
+## Yükleme sayfası
+
+Claude ile kendin konuşmak istemezsen küçük bir yerel sayfa çalıştırabilirsin:
+
+```powershell
+py scripts/app.py
+```
+
+Tarayıcıda açılır. Belgeyi ve kaynaklarını bırak, düğmeye bas; HTML rapor aynı pencerede açılır. Durdurmak için terminalde Ctrl+C'ye bas.
+
+![Yükleme sayfası: solda belge ve kaynaklar, kontrol sürerken ilerleme adımları](docs/demo-app.png)
+
+- **Gereksinim:** Claude Code doğrudan (native) kurulu ve giriş yapılmış olmalı. Windows'ta npm'in `.cmd` kısayolu desteklenmez.
+- **Dosyalar nerede:** her kontrol `~/.source-check/runs` altında kendi klasörüne konur. Başka bir yer için `SOURCE_CHECK_HOME` ayarla.
+- **Kim açabilir:** sayfa yalnızca bu bilgisayarda dinler. Ağındaki başka cihazlar ulaşamaz.
+- **Maliyet ve süre:** her kontrol kendi Claude kullanımından harcar ve genelde birkaç dakikadan kısa sürer.
+- **Claude arkada ne yapabilir:** yalnızca o kontrolün klasöründeki dosyaları okuyup yazar ve web'de arar. Komut çalıştıramaz, başka dosyalara bakamaz, bağlı hesaplarını kullanamaz.
+- **Sınırlar:** 1 belge ve en fazla 20 kaynak, dosya başına 25 MB, `.docx`, `.pdf`, `.md` ya da `.txt`. Metin katmanı olmayan taranmış PDF, Claude çalışmadan reddedilir.
+- **Web doğrulaması:** Claude, bilgileri doğrulamak için belgenin kısa parçalarını web aramasına ve sayfa açmaya gönderir. İçine gizli talimat konmuş bir belge, Claude'un kaynak içeriğini bir web sitesine göndermesini deneyebilir. Yalnızca güvendiğin belgeleri kontrol et ya da web erişimi olmayan Claude sohbet skill'ini kullan.
+
 ## Yapmadıkları
 
 - Metni yeniden yazmaz, düzeltmez, üslubunu değiştirmez

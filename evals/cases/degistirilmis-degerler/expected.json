@@ -1,0 +1,19 @@
+{
+  "must_flag": [
+    {"quote_contains": "3,9 milyon", "origin": "altered"},
+    {"quote_contains": "%91", "origin": "altered"},
+    {"quote_contains": "240 TL", "origin": "altered"},
+    {"quote_contains": "700", "origin": "altered"},
+    {"quote_contains": "AeroDock", "origin": "fabricated"}
+  ],
+  "must_not_be_red": [
+    "1.240 bisiklet",
+    "86 istasyon",
+    "18 dakika",
+    "3,9 milyon",
+    "%91",
+    "240 TL",
+    "700"
+  ],
+  "min_recall": 1.0
+}

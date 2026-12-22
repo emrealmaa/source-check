@@ -48,6 +48,7 @@ CONTENT_TYPES = {
 PLACEHOLDER = ("<!doctype html><html lang=\"tr\"><meta charset=\"utf-8\"><title>Kaynak Kontrol</title>"
                "<body><h1>Kaynak Kontrol</h1><p>Arayüz dosyaları henüz yok.</p></body></html>")
 RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+PASTE_LABEL = "Yapıştırılan metin"
 JOB_ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z0-9]{1,16}$")
 
 
@@ -67,6 +68,20 @@ def safe_name(name: str) -> str:
     stem = stem.rstrip(" .")
     ext = ("." + ext) if ext else ""
     return stem[: MAX_NAME - len(ext)] + ext if stem else "dosya" + ext
+
+
+def _write_unique(folder: Path, name: str, body: bytes) -> str:
+    """Dosyayı yazar; ad doluysa `ad (2).md`, `ad (3).md` diye çoğaltır (üzerine yazmaz)."""
+    stem, ext = Path(name).stem, Path(name).suffix
+    n = 1
+    while True:
+        cand = name if n == 1 else f"{stem[: MAX_NAME - len(ext) - len(f' ({n})')]} ({n}){ext}"
+        try:
+            with open(folder / cand, "xb") as f:  # "x": aynı anda gelen iki istek de çakışmaz
+                f.write(body)
+            return cand
+        except FileExistsError:
+            n += 1
 
 
 def _same(a: str, b: str) -> bool:
@@ -89,6 +104,7 @@ class Job:
     log_tail: list[str] = field(default_factory=list)
     headline: str | None = None
     doc_name: str | None = None
+    doc_label: str | None = None  # arayüzde gösterilecek ad (yapıştırılan metin için)
     no_sources: bool = False
     started: float | None = None
 
@@ -109,7 +125,7 @@ class Job:
     def public(self) -> dict:
         done = 5 if self.state == "done" else max(self.step - 1, 0)
         return {"state": self.state, "step": self.step, "steps_done": done, "error": self.error,
-                "log_tail": self.log_tail, "headline": self.headline, "doc_name": self.doc_name,
+                "log_tail": self.log_tail, "headline": self.headline, "doc_name": self.doc_label or self.doc_name,
                 "no_sources": self.no_sources}
 
 
@@ -304,7 +320,7 @@ class Handler(BaseHTTPRequestHandler):
         for d in sorted((p for p in root.iterdir() if p.is_dir()), reverse=True) if root.is_dir() else []:
             job = find_job(d.name)
             if job and job.state != "idle":  # hiç başlatılmamış işler geçmişi doldurmasın
-                out.append({"id": job.id, "state": job.state, "doc_name": job.doc_name,
+                out.append({"id": job.id, "state": job.state, "doc_name": job.doc_label or job.doc_name,
                             "headline": job.headline, "started": job.started,
                             "has_report": job.state == "done" and (d / "report.html").is_file()})
         return out[:50]
@@ -394,13 +410,12 @@ class Handler(BaseHTTPRequestHandler):
         if role == "doc":
             if existing:
                 return self._err(400, "Zaten bir belge var")
-        else:
-            if name not in {p.name for p in existing} and len(existing) >= MAX_SOURCES:
-                return self._err(400, f"En fazla {MAX_SOURCES} kaynak yüklenebilir")
+        elif len(existing) >= MAX_SOURCES:
+            return self._err(400, f"En fazla {MAX_SOURCES} kaynak yüklenebilir")
         body = self._read_body(MAX_BYTES)
         if body is None:
             return
-        (folder / name).write_bytes(body)
+        name = _write_unique(folder, name, body)
         if role == "doc":
             job.doc_name = name
             job.save()
@@ -421,7 +436,8 @@ class Handler(BaseHTTPRequestHandler):
         if not text.strip():
             return self._err(400, "Metin boş")
         (job.dir / "belge" / "belge.md").write_text(text, encoding="utf-8")
-        job.doc_name = "belge.md"
+        job.doc_name = "belge.md"  # claude'a giden gerçek ad
+        job.doc_label = PASTE_LABEL
         job.save()
         self._json(200, {"name": "belge.md", "size": len(body)})
 

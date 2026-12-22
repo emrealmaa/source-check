@@ -264,7 +264,7 @@ def test_upload_paste_and_file_exclusive(client):
     jid2 = client.new_job()
     assert client.put_text(jid2)[0] == 200
     assert client.put_file(jid2, "doc", "belge.docx")[0] == 400
-    assert client.status(jid2)["doc_name"] == "belge.md"
+    assert client.status(jid2)["doc_name"] == "Yapıştırılan metin"
 
 
 def test_upload_second_doc_rejected(client):
@@ -286,7 +286,7 @@ def test_source_limit(client):
         assert client.put_file(jid, "source", f"k{i}.txt", b"x")[0] == 200
     status, data = client.put_file(jid, "source", "fazla.txt")
     assert status == 400 and str(app.MAX_SOURCES) in data["error"]
-    assert client.put_file(jid, "source", "k0.txt", b"yeni")[0] == 200  # aynı adı değiştirmek serbest
+    assert client.put_file(jid, "source", "k0.txt", b"yeni")[0] == 400  # aynı ad artık yeni dosya sayılır
     assert len(list((app.runs_root() / jid / "kaynaklar").iterdir())) == app.MAX_SOURCES
 
 
@@ -682,7 +682,7 @@ def test_runs_list_headline(client):
     runs = {r["id"]: r for r in body["runs"]}
     assert runs[jid]["headline"] == "1 yere bakman lazım"
     assert runs[jid]["state"] == "done" and runs[jid]["has_report"] is True
-    assert runs[jid]["doc_name"] == "belge.md"
+    assert runs[jid]["doc_name"] == "Yapıştırılan metin"
     assert idle not in runs  # hiç başlatılmamış iş geçmişte yok
 
 
@@ -867,3 +867,25 @@ def test_no_readable_sources_html_agrees_with_prompt(client, monkeypatch):
     assert client.start(jid)[0] == 200
     assert client.wait(jid)["state"] == "done"
     assert seen["sources"] is None  # istem "kaynak yok" derken HTML kaynak listelemesin
+
+
+def test_paste_shows_display_name(client):
+    jid = client.new_job()
+    assert client.put_text(jid)[0] == 200
+    assert client.status(jid)["doc_name"] == "Yapıştırılan metin"
+    assert (app.runs_root() / jid / "belge" / "belge.md").is_file()  # claude'a giden gerçek ad
+    assert app.Job.load(app.runs_root() / jid).doc_name == "belge.md"
+    client.start(jid)
+    client.wait(jid)
+    runs = {r["id"]: r for r in client.json("GET", "/api/runs")[1]["runs"]}
+    assert runs[jid]["doc_name"] == "Yapıştırılan metin"
+
+
+def test_duplicate_source_names_deduped(client):
+    jid = client.new_job()
+    # "a?.md" ve "a*.md" ikisi de "a_.md" olur
+    assert client.put_file(jid, "source", "a?.md", b"bir")[1]["name"] == "a_.md"
+    assert client.put_file(jid, "source", "a*.md", b"iki")[1]["name"] == "a_ (2).md"
+    assert client.put_file(jid, "source", "a|.md", b"uc")[1]["name"] == "a_ (3).md"
+    folder = app.runs_root() / jid / "kaynaklar"
+    assert sorted(p.name for p in folder.iterdir()) == ["a_ (2).md", "a_ (3).md", "a_.md"]

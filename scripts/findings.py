@@ -53,6 +53,11 @@ def _type_errors(f: dict, fid: str) -> list[str]:
         errors.append(f"{fid}: web_sources bir liste olmalı")
     elif any(not isinstance(u, str) or not URL.fullmatch(u) for u in links or []):
         errors.append(f"{fid}: web_sources yalnızca http(s):// ile başlayan tam URL'ler içermeli")
+
+    near = f.get("nearest")
+    if near is not None and (not isinstance(near, dict)
+                             or not all(_is_text(near.get(k)) for k in ("source", "quote", "change"))):
+        errors.append(f'{fid}: nearest {{"source": ..., "quote": ..., "change": ...}} olmalı, üçü de dolu metin')
     return errors
 
 
@@ -81,6 +86,12 @@ def _validate_finding(f: dict, sources_provided: bool) -> list[str]:
         errors.append(f"{fid}: origin=fabricated ama source_refs dolu")
     if not sources_provided and origin != "not_checked":
         errors.append(f"{fid}: kaynak verilmedi, origin yalnızca not_checked olabilir (şu an {origin!r})")
+
+    if f.get("nearest") is not None:
+        if origin not in ("fabricated", "elaborated"):
+            errors.append(f"{fid}: nearest yalnızca origin=fabricated ya da elaborated bulguda olabilir (şu an {origin!r})")
+        if not sources_provided:
+            errors.append(f"{fid}: kaynak verilmedi; nearest olamaz")
 
     if f["claim_type"] in ("statistic", "regulation") and world is None:
         errors.append(f"{fid}: claim_type={f['claim_type']} dünya bilgisidir; world dolu olmalı (bulamadıysan not_found)")

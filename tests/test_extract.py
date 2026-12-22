@@ -252,3 +252,23 @@ def test_unreadable_files_exit_3_without_traceback(tmp_path):
         proc = _run(f)
         assert proc.returncode == 3, f
         assert "HATA" in proc.stderr.decode("utf-8") and b"Traceback" not in proc.stderr
+
+
+def test_out_writes_utf8_file(tmp_path):
+    src, dst = tmp_path / "belge.txt", tmp_path / "metin.txt"
+    src.write_text("İş planı: ışık, ğ, ş\nekip 3 kişi", encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), "--out", str(dst)], capture_output=True)
+    assert proc.returncode == 0
+    data = dst.read_bytes()
+    assert not data.startswith(b"\xef\xbb\xbf")
+    assert data.decode("utf-8") == proc.stdout.decode("utf-8").replace("\r\n", "\n")
+    assert "İş planı: ışık, ğ, ş" in data.decode("utf-8")
+
+
+def test_out_same_as_input_exits_2(tmp_path):
+    src = tmp_path / "belge.txt"
+    src.write_text("ekip 3 kişi", encoding="utf-8")
+    before = src.read_bytes()
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), "--out", str(src)], capture_output=True)
+    assert proc.returncode == 2
+    assert src.read_bytes() == before

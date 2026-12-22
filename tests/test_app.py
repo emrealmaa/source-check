@@ -727,3 +727,12 @@ def test_stale_report_removed_at_job_start(client, monkeypatch):
     client.wait(jid)
     assert not (job_dir / "report.html").exists()
     assert not (job_dir / "report.md").exists()
+
+
+def test_drop_zone_dragover_does_not_reach_document():
+    # Kutunun dragover'ı yukarı kabarırsa document dinleyicisi dropEffect'i "none" yapar ve
+    # tarayıcı bırakmayı reddeder (issue #13). Kutu olayı kendisi karşılamalı.
+    js = (Path(app_runner.SKILL_DIR) / "assets" / "app" / "app.js").read_text(encoding="utf-8")
+    start = js.index('zone.addEventListener("dragover"')
+    handler = js[start: js.index("});", start)]
+    assert "e.stopPropagation()" in handler

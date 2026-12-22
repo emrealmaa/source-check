@@ -562,6 +562,7 @@
     });
     zone.addEventListener("dragover", (e) => {
       e.preventDefault();
+      e.stopPropagation(); // yoksa document dinleyicisi dropEffect'i "none" yapar, bırakma reddedilir
       e.dataTransfer.dropEffect = off() ? "none" : "copy";
     });
     zone.addEventListener("dragleave", () => {

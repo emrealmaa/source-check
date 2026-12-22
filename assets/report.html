@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<div class="rp" id="rp">
+  <main class="paper" id="paper">
+    <header class="head">
+      <div class="lbl" id="kicker"></div>
+      <h1 id="doc"></h1>
+      <p class="srcs" id="srcs"></p>
+      <p class="hand sum" id="sum"></p>
+    </header>
+    <p class="notext" id="notext" hidden></p>
+    <div class="ruled" id="text"></div>
+    <section class="block" id="unfound" hidden>
+      <h2 class="lbl" id="unfound-title"></h2>
+      <p class="hint" id="unfound-hint"></p>
+      <div id="unfound-list"></div>
+    </section>
+    <section class="block" id="list"></section>
+    <footer class="foot" id="foot"></footer>
+    <svg class="marks" id="marks" aria-hidden="true"></svg>
+  </main>
+  <aside class="side" id="side">
+    <div class="score" id="score">
+      <div class="ring" id="ring" role="img"><span id="pct"></span></div>
+      <div class="t">
+        <b id="headline"></b>
+        <span id="ratio-note"></span>
+        <span class="empty" id="empty"></span>
+      </div>
+    </div>
+    <div class="banner" id="banner" role="note" hidden></div>
+    <div class="tools">
+      <button type="button" class="btn" id="filter" aria-pressed="false"></button>
+      <button type="button" class="btn ghost" id="replay"></button>
+    </div>
+    <div class="notes" id="notes"></div>
+    <section class="why" id="why" tabindex="-1" aria-live="polite"></section>
+  </aside>
+  <svg class="wires" id="wires" aria-hidden="true"></svg>
+</div>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+{{JS}}
+</script>
+</body>
+</html>

@@ -44,13 +44,19 @@ Her iddia için şu soruları **sırayla** sor, ilk "evet"te dur:
 
 ### 🔴 `fabricated` — uydurulmuş olabilir
 - **Tanım:** Kaynaklarda yok **ve** şu üçünden birine giriyor:
-  - **a) Somut değer:** rakam, tarih, süre, tutar, kişi, kurum ya da ürün adı, standart kodu. Konu kaynakta geçse bile, değer yoksa 🔴.
+  - **a) Somut değer:** rakam, tarih, süre, tutar, kişi, kurum ya da ürün adı, standart kodu. Konu kaynakta geçse bile, o ölçünün kaynakta **hiçbir değeri** yoksa 🔴. Kaynakta **aynı ölçünün başka bir değeri** varsa (aynı oran, tarih, tutar, kapasite; birimi farklı olsa bile) bu 🔴 değil, 🟡'dir: aşağıdaki "değer mi değişmiş?" sınır durumuna bak.
   - **b) Yapılmış ya da var olan bir şey,** konusu kaynakta hiç geçmiyorsa: tamamlanmış ya da süren bir iş, ulaşılmış bir sonuç, sahip olunan bir belge, uyum ya da ortaklık. "ISO 9001'e uygundur", "testlerde arıza görülmedi". Konu kaynakta geçiyorsa 🟡.
   - **c) Taahhüt:** `claim_type: "commitment"`. Konu kaynakta geçse bile, taahhüdün kendisi yoksa 🔴.
 - **Örnek:** Belge "11/2027'ye kadar 12 okulda eğitim ve en az 4 okuldan referans yazısı"; notlarda okul sayısı, referans yazısı ya da bu tarih yok → 🔴.
 - **Sınır durumu: konu var, içerik yok.** Kaynakta konu genel olarak geçiyor ama somut değer yoksa ("kilometre taşlarını henüz netleştirmedik", "pilot yapacağız") belgedeki somut sayı ya da tarih yine 🔴'dir. Kaynak bunu söylemiyor, AI eklemiş olabilir. `note` alanına kaynakta konunun nasıl geçtiğini yaz.
+- **Sınır durumu: değer mi değişmiş, yoksa hiç mi yok?** 🔴 vermeden önce kaynakta aynı ölçüyü ara: tablolar, grafik açıklamaları, projeksiyonlar dahil. Bulursan hüküm 🟡'dir; `source_refs` alanına o satırı koy, `note` alanına iki değeri yaz ("Belgede %72, kaynakta %31 (2026 tahmini)."). Değer ne kadar abartılmış olursa olsun (%300 ↔ %12, 40 terawatt ↔ 9.000 GW) aynı ölçüyse 🟡'dir. Kaynakta o ölçü hiç yoksa (ör. belgedeki ürün, teknoloji ya da fon kaynakta hiç geçmiyor) 🔴.
 - **Sınır durumu: kısmen kaynaklı.** Bileşik bir iddianın bir kısmı kaynakta var, bir kısmı yoksa olmayan kısma bak: somut değer ya da taahhütse 🔴 ver ve `note` alanında hangi kısmın kaynaksız olduğunu yaz; değilse konu kaynakta geçtiği için 🟡 ver.
 - 🔴'de `source_refs` boş olmalıdır.
+- **`nearest` (isteğe bağlı):** AI'ın bu iddiayı kaynaktaki hangi cümleden türetmiş olabileceğini gösterir: `{"source": "notlarim.txt", "quote": "...", "change": "..."}`. Yalnızca 🔴 ve ➕ bulgularda ve `sources_provided: true` iken kullanılır.
+  - Kaynakta aynı konuyu anlatan bir cümle varsa koy; yoksa koyma. Yakın görünen ama başka konuyu anlatan cümleyi zorlama.
+  - `quote` kaynaktan kelimesi kelimesine kopyalanır. Uydurma, kısaltma ya da birleştirme yok.
+  - `change` en fazla ~200 karakter, belgenin dilinde: kaynakta ne varmış, belgede ne olmuş (ör. "birkaç" 10 olmuş, plan yapılmış gibi yazılmış).
+  - **Hükmü değiştirmez.** `nearest` "kaynağın var" demek değildir: hüküm 🔴 kalır ve `source_refs` boş kalır. Raporda bu "en yakın not" diye gösterilir.
 - 🔴 bir suçlama değildir, "kaynaklarında bulamadım" demektir. `note` alanında bunu nötr bir dille yaz.
 
 ### ➕ `elaborated` — eklenmiş ayrıntı
@@ -90,9 +96,9 @@ Sınır durumu: "Ürünümüz ISO 9001'e uygundur" kişinin kendi ürününe dai
 | Kaynakta… | Hüküm |
 |---|---|
 | Aynı bilgi, aynı ya da farklı yazılışla | 🟢 sourced |
-| Aynı bilgi, farklı değer | 🟡 altered |
+| Aynı bilgi ya da aynı ölçü, farklı değer (ne kadar farklı olursa olsun) | 🟡 altered |
 | Konu var; belge genişletmiş, kesinleştirmiş ya da "yapılıyor / var" yapmış | 🟡 altered |
-| Konu var; ama belgedeki somut değer ya da taahhüt yok | 🔴 fabricated |
+| Konu var; ama o ölçünün hiçbir değeri ya da belgedeki taahhüt yok | 🔴 fabricated |
 | Kaynaklar kendi arasında çelişiyor | 🟡 altered (iki kaynak da `source_refs` içinde) |
 | Benzerlik var ama emin değilsin | 🟡 altered |
 | Konu hiç yok; somut değer, yapılmış/var olan bir şey ya da taahhüt | 🔴 fabricated |

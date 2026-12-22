@@ -423,3 +423,34 @@ def test_cli_reads_json_with_bom(tmp_path):
     path.write_text(json.dumps(report()), encoding="utf-8-sig")
     proc = subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True)
     assert proc.returncode == 0
+
+
+# nearest: yalnızca fabricated/elaborated, kaynak verilmişse, üç alan da dolu
+NEAREST = {"source": "notlarim.txt", "quote": "3 kişiyiz", "change": "3 kişi 30 kişi olmuş"}
+
+
+def test_nearest_ok_on_fabricated():
+    assert validate(report(finding(origin="fabricated", source_refs=[], nearest=NEAREST))) == []
+
+
+def test_nearest_ok_on_elaborated():
+    assert validate(report(finding(origin="elaborated", source_refs=[], nearest=NEAREST))) == []
+
+
+def test_nearest_rejected_on_sourced():
+    errors = validate(report(finding(origin="sourced", nearest=NEAREST)))
+    assert any("nearest" in e for e in errors)
+
+
+def test_nearest_rejected_without_sources():
+    errors = validate(report(finding(origin="not_checked", source_refs=[], world="not_found",
+                                     nearest=NEAREST), sources_provided=False, sources=[]))
+    assert any("nearest" in e for e in errors)
+
+
+@pytest.mark.parametrize("field", ["source", "quote", "change"])
+@pytest.mark.parametrize("value", ["", "   "])
+def test_nearest_empty_field_rejected(field, value):
+    near = {**NEAREST, field: value}
+    errors = validate(report(finding(origin="fabricated", source_refs=[], nearest=near)))
+    assert any("nearest" in e for e in errors)

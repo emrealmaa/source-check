@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaynak Kontrol</title>
+<link rel="stylesheet" href="/assets/app/app.css">
+<script src="/assets/app/app.js" defer></script>
+</head>
+<body>
+<div class="sheet" id="sheet">
+  <header class="head">
+    <h1 class="hand">Kaynak Kontrol</h1>
+    <p class="lede">Belgene AI'ın senin haberin olmadan eklediği şeyleri kaynaklarınla karşılaştırarak bulur, kalan bilgileri internetten doğrular. Belgeni değiştirmez.</p>
+  </header>
+
+  <main>
+    <!-- 1. Giriş -->
+    <section id="v-giris" class="view" aria-labelledby="t-giris">
+      <h2 id="t-giris" class="vh" tabindex="-1">Yeni kontrol</h2>
+      <form id="form" novalidate>
+        <div class="boxes">
+          <div class="box" id="box-doc">
+            <h3 class="lbl" id="l-doc">Belgen</h3>
+            <p class="hint" id="h-doc">Kontrol edilecek belge. .docx, .pdf, .md ya da .txt, en fazla 25 MB.</p>
+            <label class="drop" id="drop-doc">
+              <input type="file" id="in-doc" class="vh" aria-labelledby="l-doc dm-doc" accept=".docx,.pdf,.md,.txt" aria-describedby="h-doc n-doc">
+              <span class="drop-main" id="dm-doc">Dosya seç</span>
+              <span class="drop-sub">ya da buraya sürükle</span>
+            </label>
+            <ul class="files" id="doc-file" aria-label="Seçilen belge" hidden></ul>
+            <p class="note-off" id="n-doc" hidden></p>
+            <div class="paste">
+              <label for="paste" class="paste-lbl">ya da metni buraya yapıştır</label>
+              <textarea id="paste" rows="4" spellcheck="false" aria-describedby="n-paste"></textarea>
+              <p class="note-off" id="n-paste" hidden></p>
+            </div>
+          </div>
+
+          <div class="box" id="box-src">
+            <h3 class="lbl" id="l-src">Kaynakların <span class="count" id="src-count"></span></h3>
+            <p class="hint" id="h-src">Belgeyi yazarken kullandığın notlar, eski belgeler, e-postalar. En fazla 20 dosya.</p>
+            <label class="drop" id="drop-src">
+              <input type="file" id="in-src" class="vh" aria-labelledby="l-src dm-src" accept=".docx,.pdf,.md,.txt" multiple aria-describedby="h-src n-src">
+              <span class="drop-main" id="dm-src">Dosya seç</span>
+              <span class="drop-sub">ya da buraya sürükle (birden çok olabilir)</span>
+            </label>
+            <ul class="files" id="src-files" aria-label="Seçilen kaynaklar" hidden></ul>
+            <label class="check">
+              <input type="checkbox" id="no-src">
+              <span>Kaynağım yok</span>
+            </label>
+            <p class="hand aside" id="n-src">Kaynak vermezsen yalnızca web doğrulaması yapılır.</p>
+          </div>
+        </div>
+
+        <div class="alert" id="form-err" role="alert" hidden>
+          <p id="form-err-msg"></p>
+          <button type="button" class="btn" id="open-running" hidden>Süren kontrolü aç</button>
+        </div>
+
+        <div class="go">
+          <button type="submit" class="btn primary" id="run" disabled>Kontrol et</button>
+          <p class="go-hint" id="run-hint">Önce belgeni ekle.</p>
+        </div>
+      </form>
+
+      <section class="history" aria-labelledby="t-hist">
+        <h3 class="lbl" id="t-hist">Son kontroller</h3>
+        <ul class="runs" id="runs"></ul>
+        <p class="empty" id="runs-empty" hidden>Henüz bir kontrol yok.</p>
+      </section>
+    </section>
+
+    <!-- 2. Kontrol -->
+    <section id="v-kontrol" class="view" aria-labelledby="t-kontrol" hidden>
+      <h2 id="t-kontrol" class="title" tabindex="-1">Kontrol ediliyor</h2>
+      <p class="doc-line" id="k-doc"></p>
+      <ol class="steps" id="steps">
+        <li data-s="wait"><span class="mk" aria-hidden="true"></span><span class="tx">Metin okunuyor</span><span class="vh st">bekliyor</span></li>
+        <li data-s="wait"><span class="mk" aria-hidden="true"></span><span class="tx">İddialar çıkarılıyor</span><span class="vh st">bekliyor</span></li>
+        <li data-s="wait"><span class="mk" aria-hidden="true"></span><span class="tx">Kaynaklarla karşılaştırılıyor</span><span class="vh st">bekliyor</span></li>
+        <li data-s="wait"><span class="mk" aria-hidden="true"></span><span class="tx">Web'de doğrulanıyor</span><span class="vh st">bekliyor</span></li>
+        <li data-s="wait"><span class="mk" aria-hidden="true"></span><span class="tx">Rapor hazırlanıyor</span><span class="vh st">bekliyor</span></li>
+      </ol>
+      <p class="meta">Geçen süre <span id="elapsed">0:00</span></p>
+      <p class="hand aside">Bu birkaç dakika sürebilir</p>
+      <p class="warn" id="poll-warn" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn" id="cancel">İptal</button>
+      </div>
+    </section>
+
+    <!-- Hata / iptal -->
+    <section id="v-hata" class="view" aria-labelledby="t-hata" hidden>
+      <h2 id="t-hata" class="title" tabindex="-1">Kontrol tamamlanamadı</h2>
+      <p class="doc-line" id="e-doc"></p>
+      <p class="err-msg" id="e-msg"></p>
+      <details class="details" id="e-details">
+        <summary>Ayrıntılar</summary>
+        <pre id="e-log"></pre>
+      </details>
+      <div class="actions">
+        <button type="button" class="btn primary" id="retry">Yeniden dene</button>
+        <button type="button" class="btn" id="e-new">Yeni kontrol</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 3. Sonuç -->
+<section id="v-sonuc" class="result" aria-labelledby="t-sonuc" hidden>
+  <header class="bar">
+    <div class="bar-doc">
+      <span class="hand bar-brand" aria-hidden="true">Kaynak Kontrol</span>
+      <h2 id="t-sonuc" class="bar-title" tabindex="-1"></h2>
+      <p class="bar-sub" id="r-head"></p>
+    </div>
+    <div class="bar-actions">
+      <button type="button" class="btn primary" id="r-new">Yeni kontrol</button>
+      <a class="btn" id="dl-html" href="#" download>Raporu indir (HTML)</a>
+      <a class="btn" id="dl-md" href="#" download>Markdown</a>
+    </div>
+  </header>
+  <iframe id="report" class="report" title="Kontrol raporu" sandbox="allow-scripts"></iframe>
+</section>
+
+<div class="vh" id="announce" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

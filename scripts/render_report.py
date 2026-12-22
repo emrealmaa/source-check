@@ -300,6 +300,16 @@ def main(argv: list[str]) -> int:
     if src in outs:
         print("Rapor, findings dosyasının üzerine yazılamaz", file=sys.stderr)
         return 2
+    # nargs="+" sondaki rapor yolunu da kaynak diye yutar; var olmayan .md "kaynak" büyük ihtimalle odur
+    if args.markdown is None and args.sources and args.sources[-1].lower().endswith(".md") \
+            and not Path(args.sources[-1]).exists():
+        print(f"HATA: {args.sources[-1]} kaynak olarak okundu ama dosya yok; rapor yolu olabilir. "
+              "--sources'u komutun en sonuna yaz (rapor.md yolundan sonra).", file=sys.stderr)
+        return 2
+    if not args.html:
+        for flag, given in (("--text", args.text), ("--sources", args.sources)):
+            if given:
+                print(f"UYARI: {flag} verildi ama --html yok; {flag} yok sayıldı.", file=sys.stderr)
     inputs = {Path(p).resolve() for p in [args.text, *args.sources] if p}
     if len(set(outs)) < len(outs) or inputs & set(outs):
         print("Rapor dosyaları birbirinin ya da girdi dosyalarının üzerine yazılamaz", file=sys.stderr)
@@ -313,7 +323,11 @@ def main(argv: list[str]) -> int:
         return 1
     # Markdown önce yazılır: HTML tarafındaki bir hata Markdown raporu kaybettirmesin
     if args.markdown:
-        Path(args.markdown).write_bytes(text.encode("utf-8"))
+        try:
+            Path(args.markdown).write_bytes(text.encode("utf-8"))
+        except OSError as exc:
+            print(f"HATA: Rapor yazılamadı: {args.markdown} ({exc.strerror or exc})", file=sys.stderr)
+            return 3
     print(text, end="")
     if args.html:
         from render_html import build_html, check_sources  # döngüsel içe aktarmayı önler
@@ -327,7 +341,12 @@ def main(argv: list[str]) -> int:
         if sources:
             for warning in check_sources(report, sources)[1]:
                 print(warning, file=sys.stderr)
-        Path(args.html).write_bytes(build_html(report, doc_text, sources or None).encode("utf-8"))
+        page = build_html(report, doc_text, sources or None)
+        try:
+            Path(args.html).write_bytes(page.encode("utf-8"))
+        except OSError as exc:
+            print(f"HATA: HTML rapor yazılamadı: {args.html} ({exc.strerror or exc})", file=sys.stderr)
+            return 3
     return 0
 
 

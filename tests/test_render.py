@@ -508,3 +508,73 @@ def test_cli_unreadable_source_warns_and_still_writes(tmp_path):
     assert proc.returncode == 0, proc.stderr.decode("utf-8")
     assert "UYARI: source_unreadable: bozuk.docx" in proc.stderr.decode("utf-8")
     assert md.exists() and html_out.exists()
+
+
+# CLI sağlamlığı (#10)
+
+
+def _json(tmp_path, rep=None):
+    src = tmp_path / "f.json"
+    src.write_text(json.dumps(rep or report()), encoding="utf-8")
+    return src
+
+
+def test_cli_unwritable_markdown_path_errors_with_exit_3(tmp_path):
+    src = _json(tmp_path)
+    bad = tmp_path / "yok_klasor" / "rapor.md"
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), str(bad)], capture_output=True)
+    assert proc.returncode == 3
+    err = proc.stderr.decode("utf-8")
+    assert err.startswith("HATA:") and "Traceback" not in err
+
+
+def test_cli_unwritable_html_path_errors_with_exit_3(tmp_path):
+    src = _json(tmp_path)
+    bad = tmp_path / "yok_klasor" / "rapor.html"
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), "--html", str(bad)], capture_output=True)
+    assert proc.returncode == 3
+    err = proc.stderr.decode("utf-8")
+    assert "HATA:" in err and "Traceback" not in err
+
+
+def test_cli_sources_swallowing_report_path_gives_clear_error(tmp_path):
+    src = _json(tmp_path)
+    a, b, out = tmp_path / "a.md", tmp_path / "b.md", tmp_path / "rapor.md"
+    a.write_text("x", encoding="utf-8")
+    b.write_text("y", encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), "--html", str(tmp_path / "r.html"),
+                           "--sources", str(a), str(b), str(out)], capture_output=True)
+    assert proc.returncode == 2
+    err = proc.stderr.decode("utf-8")
+    assert "HATA:" in err and "--sources" in err and "en sonuna" in err
+    assert not (tmp_path / "r.html").exists()
+
+
+def test_cli_documented_order_with_md_sources_still_works(tmp_path):
+    src = _json(tmp_path)
+    a, out = tmp_path / "a.md", tmp_path / "rapor.md"
+    a.write_text("x", encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), str(out), "--html", str(tmp_path / "r.html"),
+                           "--sources", str(a)], capture_output=True)
+    assert proc.returncode == 0, proc.stderr.decode("utf-8")
+    assert out.exists()
+
+
+@pytest.mark.parametrize("extra", [["--text", "belge.txt"], ["--sources", "n.md"]])
+def test_cli_text_or_sources_without_html_warns(tmp_path, extra):
+    src = _json(tmp_path)
+    (tmp_path / "belge.txt").write_text("metin", encoding="utf-8")
+    (tmp_path / "n.md").write_text("not", encoding="utf-8")
+    extra = [str(tmp_path / e) if e.endswith((".txt", ".md")) else e for e in extra]
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), *extra], capture_output=True)
+    assert proc.returncode == 0
+    err = proc.stderr.decode("utf-8")
+    assert "UYARI:" in err and "--html" in err and extra[0] in err
+
+
+def test_cli_no_ignore_warning_with_html(tmp_path):
+    src = _json(tmp_path)
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(src), "--html", str(tmp_path / "r.html")],
+                          capture_output=True)
+    assert proc.returncode == 0
+    assert "UYARI" not in proc.stderr.decode("utf-8")

@@ -17,6 +17,8 @@
     many: "En fazla 20 kaynak yüklenebilir",
     net: "Sunucuya ulaşılamadı. Sunucu açık mı?",
     busy: "Bir kontrol zaten sürüyor",
+    session: "Oturum sona erdi. Sayfayı terminalde yazan adresten yeniden aç.",
+    idle: "Bu kontrol hiç başlatılmamış. Belgeni ekleyip yeniden başlat.",
   };
   const STATE_LABEL = { done: "Bitti", error: "Hata", cancelled: "İptal edildi", running: "Sürüyor" };
 
@@ -44,7 +46,9 @@
     let data = null;
     try { data = await res.json(); } catch { /* gövde JSON değil */ }
     if (!res.ok) {
-      const msg = data && typeof data.error === "string" && data.error ? data.error : `Beklenmeyen yanıt (${res.status})`;
+      let msg = data && typeof data.error === "string" && data.error ? data.error : `Beklenmeyen yanıt (${res.status})`;
+      // 403: anahtar çerezi geçersiz (sunucu yeni anahtarla açıldı); yeniden denemek işe yaramaz
+      if (res.status === 403) msg = `${msg.replace(/\.$/, "")}. ${MSG.session}`;
       throw new ApiError(msg, res.status);
     }
     return data;
@@ -298,8 +302,7 @@
       enterKontrol(id, job, Date.now());
     } catch (e) {
       setBusy(false);
-      showFormError(e.message, e.status === 409 && e.message === MSG.busy);
-      announce(e.message);
+      showFormError(e.message, e.status === 409 && e.message === MSG.busy);  // role=alert duyurur
     }
   }
 
@@ -371,9 +374,18 @@
 
   function routeJob(id, job, startedMs) {
     st.jobId = id;
-    if (job.state === "running" || job.state === "idle") enterKontrol(id, job, startedMs);
+    if (job.state === "idle") showIdle();
+    else if (job.state === "running") enterKontrol(id, job, startedMs);
     else if (job.state === "done") showResult(id, job);
     else showError(job);
+  }
+
+  /** Başlatılmamış iş: sorgulanmaz, giriş formuna dönülür. */
+  function showIdle() {
+    st.jobId = null;
+    setTitle("");
+    showView("giris");
+    showFormError(MSG.idle);
   }
 
   // ---- kontrol (ilerleme) ------------------------------------------------
@@ -443,14 +455,16 @@
       st.failures = 0;
       el.pollWarn.hidden = true;
     } catch (e) {
-      if (e.status === 404) {
+      if (e.status === 404 || e.status === 403) {  // kalıcı: yeniden denemek işe yaramaz
         st.polling = false;
-        if (st.jobId === id && st.view === "kontrol") showError({ state: "error", error: e.message, log_tail: [] });
+        if (st.jobId === id && st.view === "kontrol") {
+          showError({ state: "error", error: e.message, log_tail: [], expired: e.status === 403 });
+        }
         return;
       }
       st.failures++;
       if (st.failures >= 3) {
-        el.pollWarn.textContent = `${e.message} Yeniden deneniyor…`;
+        el.pollWarn.textContent = `${e.message.replace(/\.$/, "")}. Yeniden deneniyor…`;
         el.pollWarn.hidden = false;
       }
     }
@@ -459,6 +473,7 @@
     if (job) {
       if (job.state === "done") { showResult(id, job); announce("Kontrol bitti. Rapor açıldı."); return; }
       if (job.state === "error" || job.state === "cancelled") { showError(job); return; }
+      if (job.state === "idle") { showIdle(); return; }
       renderSteps(job);
     }
     if (!document.hidden) schedulePoll(POLL_MS);
@@ -486,7 +501,7 @@
 
   function showError(job) {
     const cancelled = job.state === "cancelled";
-    const title = cancelled ? "Kontrol iptal edildi" : "Kontrol tamamlanamadı";
+    const title = job.expired ? "Oturum sona erdi" : cancelled ? "Kontrol iptal edildi" : "Kontrol tamamlanamadı";
     el.tHata.textContent = title;
     el.eDoc.textContent = job.doc_name || "";
     const msg = job.error || (cancelled ? "Kontrolü sen durdurdun." : "Bilinmeyen bir hata oluştu.");
@@ -496,6 +511,9 @@
     el.eDetails.hidden = log.length === 0;
     el.eDetails.open = false;
     el.eLog.textContent = log.join("\n");
+    // oturum bittiyse sunucuya giden her istek 403 alır; düğmeler yalnızca aynı hatayı tekrarlar
+    el.retry.hidden = !!job.expired;
+    el.eNew.hidden = !!job.expired;
     setTitle(title);
     showView("hata");
     announce(`${title}. ${msg}`);

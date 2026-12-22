@@ -512,7 +512,8 @@ def _render(job, report: dict, text: str) -> None:
         _note(job, _short(str(exc)))
         return _fail(job, ERR_INVALID)
     (job.dir / "report.md").write_bytes(md.encode("utf-8"))
-    paths = [] if job.no_sources else [str(job.dir / "kaynaklar" / n) for n in _sources(job)]
+    # İstemle aynı küme: yalnızca metni çıkarılabilen kaynaklar; hiçbiri yoksa HTML'e kaynak verilmez
+    paths = [] if job.no_sources else [str(job.dir / "kaynaklar" / n) for n in _readable_sources(job)]
     sources = render_report._read_sources(paths)  # bozuk kaynak atlanır
     html = render_html.build_html(report, text, sources or None)
     (job.dir / "report.html").write_bytes(html.encode("utf-8"))

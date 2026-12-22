@@ -849,3 +849,21 @@ def test_runner_warning_deferred_until_utf8_fix(monkeypatch, capsys):
     assert "SOURCE_CHECK_CLAUDE" in capsys.readouterr().err
     app_runner.print_warnings()  # bir kez basılır
     assert capsys.readouterr().err == ""
+
+
+def test_no_readable_sources_html_agrees_with_prompt(client, monkeypatch):
+    seen = {}
+    real = render_html.build_html
+
+    def spy(report, text=None, sources=None):
+        seen["sources"] = sources
+        return real(report, text, sources)
+
+    monkeypatch.setattr(render_html, "build_html", spy)
+    jid = client.new_job()
+    client.put_text(jid)
+    client.put_file(jid, "source", "bos.md", b"   \n")  # metin yok, atlanır
+    client.put_file(jid, "source", "bozuk.pdf", b"pdf degil")  # okunamaz, atlanır
+    assert client.start(jid)[0] == 200
+    assert client.wait(jid)["state"] == "done"
+    assert seen["sources"] is None  # istem "kaynak yok" derken HTML kaynak listelemesin

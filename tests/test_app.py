@@ -270,12 +270,14 @@ def test_upload_paste_and_file_exclusive(client):
 def test_upload_second_doc_rejected(client):
     jid = client.new_job()
     assert client.put_file(jid, "doc", "a.md", b"x")[0] == 200
-    assert client.put_file(jid, "doc", "b.md")[0] == 400
+    status, data = client.put_file(jid, "doc", "b.md")
+    assert status == 400 and data["error"] == "Zaten bir belge var"
 
 
 def test_paste_empty_text_rejected(client):
     jid = client.new_job()
-    assert client.put_text(jid, "   \n")[0] == 400
+    status, data = client.put_text(jid, "   \n")
+    assert status == 400 and data["error"] == "Metin boş"
 
 
 def test_source_limit(client):
@@ -290,7 +292,8 @@ def test_source_limit(client):
 
 def test_upload_bad_role(client):
     jid = client.new_job()
-    assert client.put_file(jid, "evil", "a.md")[0] == 400
+    status, data = client.put_file(jid, "evil", "a.md")
+    assert status == 400 and data["error"] == "role doc ya da source olmalı"
 
 
 # ---------------------------------------------------------------- erişim

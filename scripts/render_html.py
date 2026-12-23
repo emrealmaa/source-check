@@ -226,7 +226,7 @@ def check_sources(report: dict, files: dict[str, str]
         key = source.replace("\\", "/")
         if key in files:
             return [key]
-        base = Path(source).name
+        base = key.rsplit("/", 1)[-1]
         return [k for k in files if Path(k).name == base]
 
     def lookup(source: str, quote: str) -> tuple[bool, int | None]:

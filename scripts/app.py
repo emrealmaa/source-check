@@ -332,7 +332,8 @@ class Handler(BaseHTTPRequestHandler):
         return out[:50]
 
     def _report(self, job_id: str, name: str, query: dict) -> None:
-        job = find_job(job_id)
+        # Durum isteğiyle aynı kayıt: "done" göründüğünde diskteki job.json henüz yazılmamış olabilir
+        job = app_runner.current_job(job_id) or find_job(job_id)
         f = job.dir / name if job else None
         if not job or job.state != "done" or not f.is_file():  # hatalı işte Claude'un yazdığı dosya sunulmaz
             return self._err(404, "Rapor bulunamadı")

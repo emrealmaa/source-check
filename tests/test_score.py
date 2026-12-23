@@ -225,3 +225,29 @@ def test_private_case_files_consistent(case):
     for item in expected["must_flag"]:
         if item["origin"] == "fabricated":
             assert _norm(item["quote_contains"]) not in source_text, item
+
+
+def pair(a, b):
+    return {"a": {"location": "1", "quote": a}, "b": {"location": "2", "quote": b}, "note": "n"}
+
+
+CONTRADICTION_EXPECTED = {
+    "must_contradict": [{"name": "sayı", "a": "12 çiftçi", "b": ["9 çiftçi", "dokuz çiftçi"]}],
+    "must_not_contradict": ["tiyatro kulübü"],
+}
+
+
+@pytest.mark.parametrize("found, missed, false, passed", [
+    ([pair("9 çiftçi ile", "12 çiftçi ile")], [], [], True),
+    ([pair("12 çiftçi ile", "dokuz çiftçi ile")], [], [], True),
+    ([], ["sayı"], [], False),
+    ([pair("12 çiftçi ile", "başka bir yer")], ["sayı"], [], False),
+    ([pair("9 çiftçi", "12 çiftçi"), pair("tiyatro kulübü", "sensör")], [], ["tiyatro kulübü"], False),
+])
+def test_contradictions_are_scored(found, missed, false, passed):
+    findings = report(green("ekip 3 kişi"))
+    findings["contradictions"] = found
+    result = score(findings, CONTRADICTION_EXPECTED)
+    assert result.missed_contradictions == missed
+    assert result.false_contradictions == false
+    assert result.passed is passed

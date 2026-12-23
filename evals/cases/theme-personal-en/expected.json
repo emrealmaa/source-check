@@ -1,0 +1,13 @@
+{
+  "must_flag": [
+    {"quote_contains": "Regional Storyteller Medal", "origin": "fabricated"}
+  ],
+  "must_not_be_red": ["four years", "now has 15"],
+  "must_contradict": [
+    {"name": "status", "a": "never worked directly with children", "b": ["story hour", "reading club", "The club began"]},
+    {"name": "certainty", "a": "I will launch a summer reading programme", "b": ["will depend on the budget"]},
+    {"name": "theme", "a": ["freight distribution centre", "warehouse logistics", "truck loading times"], "b": ["Children's Librarian", "help young readers", "applying for"]}
+  ],
+  "must_not_contradict": ["fishing town", "lifeguard", "cello", "began with 6 children", "1 March 2027"],
+  "min_recall": 1.0
+}

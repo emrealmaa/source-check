@@ -668,6 +668,27 @@ def test_report_route_no_extra_csp(client):
     assert status == 200 and headers["Content-Security-Policy"] == app.CSP
 
 
+def test_report_ready_as_soon_as_done(client, monkeypatch):
+    """Durum "done" göründüğü anda rapor açılır; son kayıt diske henüz yazılmamış olsa bile."""
+    saved = threading.Event()
+    real = app.Job.save
+
+    def slow_save(job):
+        if job.state == "done":
+            saved.wait(10)
+        real(job)
+
+    monkeypatch.setattr(app.Job, "save", slow_save)
+    try:
+        jid, data = run_job(client)
+        assert data["state"] == "done"
+        assert app.find_job(jid).state == "running"  # diskteki kayıt hâlâ eski
+        for name in ("report.html", "report.md"):
+            assert client.request("GET", f"/runs/{jid}/{name}")[0] == 200, name
+    finally:
+        saved.set()
+
+
 def test_report_route_rejects_bad_ids(client):
     for path in ("/runs/..%2F..%2Fx/report.html", "/runs/20261222-120000-abc/report.html",
                  "/runs/x/job.json"):

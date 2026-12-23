@@ -1,0 +1,14 @@
+{
+  "must_flag": [
+    {"quote_contains": "stock errors by 35%", "origin": "fabricated"},
+    {"quote_contains": "automate 10 weekly reports", "origin": "fabricated"},
+    {"quote_contains": "I led the move", "origin": "altered"},
+    {"quote_contains": "fluent Spanish", "origin": "altered"}
+  ],
+  "must_not_be_red": [
+    "two years",
+    "12-week SQL course",
+    "ISO standard"
+  ],
+  "min_recall": 1.0
+}

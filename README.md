@@ -8,6 +8,10 @@
 
 A Claude skill for grant applications, reports, CVs and any other document an AI helped you write. It compares every concrete claim with your own sources and gives you a report. It never edits the document.
 
+![Clicking marked claims in a report shows what the notes really said](docs/demo-en.gif)
+
+*A real report on a made-up cover letter. The notes said "nobody measured it"; the letter said "35%".*
+
 ## Why
 
 While filling in a grant application, an AI wrote commitments the applicant had never mentioned. In an official form, those are promises you can be held to.
@@ -20,11 +24,7 @@ While filling in a grant application, an AI wrote commitments the applicant had 
 
 > By 03/2028, 25 site visits and pre-orders from at least 6 institutions.
 
-**source-check reports:**
-
-![Report with four fabricated commitments marked red](docs/demo.png)
-
-This report is from the synthetic test case in [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek). It is in Turkish because the document is: the report follows the document's language, Turkish or English.
+**source-check** marks it 🔴 and puts it at the top of the report, because it is a commitment your notes don't contain. You can see this case in [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek). The report follows the language of the document, Turkish or English.
 
 ## What the marks mean
 
@@ -68,6 +68,28 @@ The two Python packages are only needed to read `.docx` and `.pdf` files. If the
 2. Download `source-check.zip` from the [latest release](https://github.com/emrealmaa/source-check/releases/latest).
 3. Go to **Plugins > Add > Upload plugin** and choose the ZIP. If your sidebar still shows **Customize**, use **Customize > Skills > + > Create skill > Upload a skill**.
 
+## Try it with a made-up example
+
+After installing, paste this into Claude. You don't need a document of your own:
+
+```text
+Use source-check to check this cover letter against my notes.
+
+MY NOTES:
+- Two years at Larkfield Books, sales assistant.
+- I helped my manager move the stock list from paper to a spreadsheet.
+- There were fewer stock mistakes after that, but nobody measured it.
+- First 90 days: don't promise anything yet, ask what they need.
+
+COVER LETTER:
+I worked at Larkfield Books as a sales assistant for two years.
+I led the move of our stock list from paper to a spreadsheet.
+This reduced stock errors by 35%.
+Within 90 days, I will automate 10 weekly reports and cut reporting time in half.
+```
+
+It should flag three of the four sentences. The full example is in [`evals/cases/cover-letter-en`](evals/cases/cover-letter-en).
+
 ## Use
 
 Give Claude the document and whatever you based it on, then ask:
@@ -83,7 +105,7 @@ It reads `.docx`, `.pdf`, `.md`, `.txt` and pasted text. Scanned PDFs without a 
 
 Besides the Markdown report, the skill writes a single HTML file that opens offline in any browser. Your document appears as a ruled notebook page with the findings marked on it. Click a mark to see the evidence: which note the claim seems to come from and what changed. A ring shows how much of the document has a source, and the headline counts the places you need to check.
 
-![HTML report: notebook page with marked claims and threads to the sources](docs/demo-html.png)
+![HTML report: notebook page with marked claims and threads to the sources](docs/demo-html-en.png)
 
 Claude runs this for you. The command it uses:
 
@@ -130,7 +152,7 @@ python -m pytest
 python evals/score.py evals/cases/<case> <findings.json>
 ```
 
-`evals/cases` holds five synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
+`evals/cases` holds six synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
 
 ## Contributing
 

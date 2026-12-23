@@ -81,6 +81,23 @@ Belgede geçen her iş, ürün, kişi grubu ve tutar için "başka nerede geçiy
 - Yalnızca gerçek çelişkileri yaz. Şunlar çelişki değildir: aynı bilginin daha ayrıntılı tekrarı, üslup farkı, zaman içindeki değişim ("6 kişiyle başladık, şimdi 15"), risk bölümündeki yedek plan (ana planda aynı iş için koşulsuz bir söz yoksa).
 - Çelişen iddia `findings` içinde kendi hükmünü ayrıca alır. Çelişkiyi yalnızca `note` alanında bırakma; kısa satırlarda `note` görünmez.
 
+### Uzun belgede geçiş tablosu
+
+Metin yaklaşık 1.500 kelimeden uzunsa çelişkiler birbirinden sayfalarca uzakta durur ve okurken gözden kaçar. `contradictions` listesini yazmadan önce `<belge-adı>.gecisler.md` dosyasını oluştur. Her satır bir konudur:
+
+`| Konu | Geçtiği her yer: konum + oradaki ifade | Uyumlu mu? |`
+
+Satırları şu altı listeden topla; her listeyi bitirmeden sonrakine geçme:
+
+1. **Takvimdeki her iş.** Takvim, plan ya da kilometre taşı tablosundaki her satır için: aynı iş metinde, görev tablosunda ve hedeflerde hangi tarihle geçiyor? "Ay 3", "ilk yıl", "sonrasında" gibi göreli zamanları takvim tarihine çevir.
+2. **Her sayılı hedef ve sayım.** Kaç kişi, kurum, görüşme, adet, tutar? "2–3" ile "en az 3", "çoğu" ile "hepsi" farklıdır.
+3. **Yapılan ya da sürecek her iş.** Her geçtiği yerde durumu ne: başlanmadı, başladı, sürüyor, bitti, denendi?
+4. **Mutlak sözler.** "Yalnızca", "hiç", "hepsi", "yok", "her zaman", "dahil", "hariç" geçen her cümle: başka bir yer bunu bozuyor mu?
+5. **Her söz.** Başka yerde koşulu ya da şüphesi var mı?
+6. **Her hesap ve puan.** Dayandığı adet, tarih ve koşul belgenin planıyla uyuşuyor mu? Puan ölçeğinin tanımı metindeki anlatımla uyuşuyor mu?
+
+Her satırın geçtiği yerleri hafızadan yazma: konunun anahtar kelimelerini metin dosyasında ara (Grep) ve bütün sonuçları satıra koy. Kelimenin eş anlamlılarını da ara. "Uyumlu mu?" sütunu "hayır" olan her satır `contradictions` listesine girer.
+
 ### Konudan sapma
 
 Özetteki konu, okuyucu ve ana mesajla her bölümü karşılaştır. Bölüm **başka bir ürünü, işi, hedefi ya da kitleyi** belgenin kendi işiymiş gibi anlatıyorsa bu bir sapmadır. AI uzun belgelerde böyle parçalar ekleyebilir.

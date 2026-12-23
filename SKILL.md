@@ -58,7 +58,7 @@ Bu dosyanın bulunduğu klasöre `SKILL_DIR` de. Script'ler `SKILL_DIR/scripts/`
 - Her taahhüdü `claim_type: "commitment"` olarak işaretle.
 - Doldurulmamış her alanı ("[Şirket Adı]", "[Kapasite, örn. 200]", "____") `claim_type: "placeholder"` olarak ayrı bir bulgu yap. Boşluk cümleyi yutmaz: cümlenin geri kalanındaki takvim, süre, adet ve çıktıları ayrıca değerlendir.
 - Program ve kurum nitelemelerini ("hibe", "geri ödemesiz", "%X destek") başlıkta geçse bile ayrı bir dünya bilgisi iddiası yap.
-- İddialar bitince belgeyi **bir kez daha baştan sona** oku ve `contradictions` listesini doldur. Altı eksenin hepsine bak: durum, tarih ve sayı, kavram ve kapsam, kesinlik, varsayım, konu (belgenin ana mesajından kopan bölüm).
+- İddialar bitince belgeyi **bir kez daha baştan sona** oku ve `contradictions` listesini doldur. Altı eksenin hepsine bak: durum, tarih ve sayı, kavram ve kapsam, kesinlik, varsayım, konu (belgenin ana mesajından kopan bölüm). Metin 1.500 kelimeden uzunsa önce claims.md'deki **geçiş tablosunu** dosyaya yaz; listeyi o tablodan doldur.
 
 ### 4. Kaynaklarla karşılaştır
 

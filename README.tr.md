@@ -40,7 +40,7 @@ Bu rapor [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek) klasöründeki sente
 | ⚠️ | Taahhütler, her zaman en üstte |
 | ⬜ | Doldurulmamış şablon alanı |
 | 🔴 | Uydurulmuş olabilir: kaynaklarında yok |
-| ↔ | Belgenin iki yeri birbiriyle çelişiyor |
+| ↔ | Belgenin iki yeri birbiriyle çelişiyor ya da bir bölüm belgenin konusundan kopuyor |
 | 🟡 | Değiştirilmiş: kaynağında farklı ya da daha az kesin |
 | ❌ ❓ ✅ | Web kontrolü: yanlış, doğrulanamadı, doğrulandı (her zaman linkli) |
 | ➕ | Kaynaklarında konusu geçmeyen ek ayrıntı |
@@ -48,6 +48,10 @@ Bu rapor [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek) klasöründeki sente
 | 🟢 | Kaynaklı |
 
 **🟢 "doğru" demek değil,** "kaynağın var" demek. Notun yanlışsa belge de yanlıştır.
+
+**Önce belgenin bütününü anlar:** konusu ne, kim okuyacak, ne anlatmak istiyor. Kaynağı olmayan kişisel bilgileri (okul, eski projeler, ödüller) sonda tek soruda toplar; hepsini birlikte onaylarsın.
+
+**Yalnızca tutarlılık mı önemli?** "Kaynakta olmaması sorun değil, sadece çelişki var mı bak" de. Rapor kaynaksız iddiaları göstermez.
 
 ## Kurulum
 
@@ -164,7 +168,7 @@ py -m pytest
 py evals/score.py evals/cases/<vaka> <findings.json>
 ```
 
-`evals/cases` altında beklenen sonuçlarıyla altı sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
+`evals/cases` altında beklenen sonuçlarıyla sekiz sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
 
 ## Katkı
 

@@ -40,7 +40,7 @@ When an AI helps with a grant application, it can write commitments you never ma
 | ⚠️ | Commitments, always listed first |
 | ⬜ | Template field nobody filled in |
 | 🔴 | Possibly fabricated: not in your sources |
-| ↔ | Two parts of the document contradict each other |
+| ↔ | Two parts of the document contradict each other, or a passage drifts away from what the document is about |
 | 🟡 | Altered: your source says it differently, or less firmly |
 | ❌ ❓ ✅ | Web check: false, not verified, verified (always with a link) |
 | ➕ | Added detail on a topic your sources don't mention |
@@ -48,6 +48,10 @@ When an AI helps with a grant application, it can write commitments you never ma
 | 🟢 | Sourced |
 
 **🟢 does not mean "true".** It means "you have a source for it". If your notes are wrong, the document is wrong too.
+
+**It reads the document as a whole first:** what it is about, who will read it and what it wants to say. Personal details without a source (school, past projects, awards) are collected into one question at the end, so you can confirm them together.
+
+**Only care about consistency?** Say "missing sources are fine, just check that it doesn't contradict itself". The report then leaves out unsourced claims.
 
 ## Install
 
@@ -166,7 +170,7 @@ python -m pytest
 python evals/score.py evals/cases/<case> <findings.json>
 ```
 
-`evals/cases` holds six synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
+`evals/cases` holds eight synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
 
 ## Contributing
 

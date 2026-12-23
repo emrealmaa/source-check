@@ -68,6 +68,26 @@ python3 -m pip install python-docx pypdf
 2. [Son sürümden](https://github.com/emrealmaa/source-check/releases/latest) `source-check.zip` dosyasını indir.
 3. **Plugins > Add > Upload plugin** yolundan ZIP'i yükle. Kenar çubuğunda hâlâ **Customize** görünüyorsa **Customize > Skills > + > Create skill > Upload a skill** yolunu kullan.
 
+## Uydurma bir örnekle dene
+
+Kurduktan sonra bunu Claude'a yapıştır. Kendi belgene ihtiyacın yok:
+
+```text
+source-check ile bu başvuru metnini notlarımla karşılaştır.
+
+NOTLARIM:
+- 3 kişiyiz, hepimiz Ankara'dayız.
+- Prototip başına maliyet ~2500 TL tuttu.
+- Kilometre taşlarını henüz netleştirmedik, sonra konuşacağız.
+
+BAŞVURU METNİ:
+Girişim ekibi 3 kişiden oluşmaktadır ve ekip Ankara'da çalışmaktadır.
+Prototip maliyeti cihaz başına yaklaşık 2.500 TL'dir.
+03/2028'e kadar 25 saha ziyareti ve en az 6 kurumdan ön sipariş.
+```
+
+Son cümleyi 🔴 olarak işaretlemesi gerekir. Örneğin tamamı [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek) klasöründe.
+
 ## Kullanım
 
 Claude'a belgeyi ve belgeyi neye dayanarak yazdığını ver, sonra sor:
@@ -130,7 +150,7 @@ py -m pytest
 py evals/score.py evals/cases/<vaka> <findings.json>
 ```
 
-`evals/cases` altında beklenen sonuçlarıyla beş sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
+`evals/cases` altında beklenen sonuçlarıyla altı sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
 
 ## Katkı
 

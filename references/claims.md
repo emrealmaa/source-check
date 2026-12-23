@@ -2,6 +2,27 @@
 
 Bir **iddia**, doğruluğu kontrol edilebilen somut bir bilgidir. Kullanıcı bunu söylemediyse belgeye AI eklemiş olabilir.
 
+## Önce belgeyi anla
+
+İddia çıkarmadan önce belgenin tamamını bir kez oku ve şu özeti yaz. Hükümleri verirken buna dön:
+
+- **Tür ve okuyucu:** ne belgesi, kim okuyacak, okuyunca ne yapması isteniyor?
+- **Konu:** tek cümleyle belge ne hakkında?
+- **Ana mesaj:** yazan, okuyucunun neye inanmasını istiyor?
+- **Yazan:** kim anlatıyor (kişi, ekip, kurum) ve işin neresinde (fikir, yapım, satış)?
+
+Özet belgenin söylediğinden çıkar; senin tahminin değildir. Konu belgeden anlaşılmıyorsa bunu kullanıcıya söyle, uydurma.
+
+## Kişisel bilgiler
+
+Yazanın ya da ekibin hayatına ve geçmişine dair, yalnızca kendilerinin bilebileceği bilgilerdir: okul ve bölüm, eski işler ve projeler, ödüller, kurslar, hobiler, aile, birlikte çalışma süresi, kiminle ne zaman görüşüldüğü.
+
+- Belgenin konusuyla ilgisiz görünmeleri normaldir. Kişiyi tanıtırlar; konudan sapma ya da çelişki sayma.
+- Hükümleri değişmez: kaynakta yoksa ve somutsa 🔴, çünkü AI bir özgeçmişe olmayan bir ödül de ekleyebilir. Ama `note` alanı "Kişisel bilgi:" (EN: "Personal detail:") ile başlar ve `suggestion` "Doğruysa kalsın, değilse sil." (EN: "Keep it if it's true; remove it if not.") olur.
+- İnsanlar bunları genelde not almaz. Kaynak isteme; rapordan sonra tek soruda topluca sor (SKILL.md, 7. adım).
+- Kişisel bilgi belgenin başka bir yeriyle ya da kaynakla çelişiyorsa bu, normal bir çelişki ya da 🟡'dir.
+- Ürün, müşteri, satış, ölçüm ve plan bilgileri kişisel bilgi değildir.
+
 ## İddia türleri (`claim_type`)
 
 | Tür | Ne | Örnek |
@@ -43,13 +64,47 @@ Belge kamuya açık bir programı, kurumu ya da desteği niteliyorsa ("hibe", "g
 
 ## Belge içi çelişkiler
 
-Bütün iddiaları çıkardıktan sonra belgeyi bir kez de kendi içinde karşılaştır: iki yer aynı anda doğru olamıyorsa ya da biri diğerini boşa çıkarıyorsa bunu `contradictions` listesine yaz. Bunun için kaynak gerekmez.
+Bütün iddiaları çıkardıktan sonra belgeyi **baştan sona bir kez daha, yalnızca bunun için** oku. İki yer aynı anda doğru olamıyorsa ya da biri diğerini boşa çıkarıyorsa `contradictions` listesine yaz. Bunun için kaynak gerekmez.
 
-- Tipik yerler: metin ile bütçe, metin ile takvim, ekip sayısı ile görev tablosu, toplam ile kalemler, "yok/gerekmiyor" denen şeyin başka bölümde geçmesi.
-- Örnek: "Ürün yalnızca web üzerinden sunulacaktır" (s.2) ↔ takvimde "iOS uygulamasının yayımlanması" (s.5).
-- İki alıntı da belgeden birebir kopyalanır, ikisinin de konumu yazılır. `note` neden çeliştiklerini bir cümleyle söyler.
-- Yalnızca gerçek çelişkileri yaz. Aynı bilginin daha ayrıntılı tekrarı ya da üslup farkı çelişki değildir.
+Belgede geçen her iş, ürün, kişi grubu ve tutar için "başka nerede geçiyor, orada ne diyor?" diye sor ve altı eksenin hepsine bak:
+
+| Eksen | Soru | Örnek |
+|---|---|---|
+| Durum | Aynı iş bir yerde bitmiş, başka yerde sürüyor ya da başlamamış mı? | "uygulama mağazada" ↔ "uygulamanın kodlanmasına başlanacak" |
+| Tarih ve sayı | Aynı bilgi her yerde aynı mı? Toplam, kalemlere uyuyor mu? | "8 gönüllü" ↔ "5 gönüllüyle" |
+| Kavram ve kapsam | Aynı şey başka bir şey olarak mı anlatılıyor? "Yok / gerekmiyor" denen şey başka yerde var mı? | "yalnızca web üzerinden" ↔ "iOS uygulamasının yayımlanması" |
+| Kesinlik | Bir yerde koşulsuz söz, başka yerde koşullu ya da belirsiz mi? | "ikinci şubeyi açacağız" ↔ "kredi çıkmazsa şube açılmayacak" |
+| Varsayım | Bir hesabın dayandığı koşul, belgenin kendi planında sağlanıyor mu? | "maliyet tam dolu sınıfa göre" ↔ "ilk yıl sınıfların yarısı dolacak" |
+| Konu | Bir bölüm belgenin ana mesajından kopuyor mu? | aşağıdaki "Konudan sapma" bölümü |
+
+- İki alıntı da belgeden birebir kopyalanır, ikisinin de konumu yazılır. `note` hangi eksen olduğunu ve neden çeliştiklerini bir cümleyle söyler.
+- Yalnızca gerçek çelişkileri yaz. Şunlar çelişki değildir: aynı bilginin daha ayrıntılı tekrarı, üslup farkı, zaman içindeki değişim ("6 kişiyle başladık, şimdi 15"), risk bölümündeki yedek plan (ana planda aynı iş için koşulsuz bir söz yoksa).
 - Çelişen iddia `findings` içinde kendi hükmünü ayrıca alır. Çelişkiyi yalnızca `note` alanında bırakma; kısa satırlarda `note` görünmez.
+
+### Uzun belgede geçiş tablosu
+
+Metin yaklaşık 1.500 kelimeden uzunsa çelişkiler birbirinden sayfalarca uzakta durur ve okurken gözden kaçar. `contradictions` listesini yazmadan önce `<belge-adı>.gecisler.md` dosyasını oluştur. Her satır bir konudur:
+
+`| Konu | Geçtiği her yer: konum + oradaki ifade | Uyumlu mu? |`
+
+Satırları şu altı listeden topla; her listeyi bitirmeden sonrakine geçme:
+
+1. **Takvimdeki her iş.** Takvim, plan ya da kilometre taşı tablosundaki her satır için: aynı iş metinde, görev tablosunda ve hedeflerde hangi tarihle geçiyor? "Ay 3", "ilk yıl", "sonrasında" gibi göreli zamanları takvim tarihine çevir.
+2. **Her sayılı hedef ve sayım.** Kaç kişi, kurum, görüşme, adet, tutar? "2–3" ile "en az 3", "çoğu" ile "hepsi" farklıdır.
+3. **Yapılan ya da sürecek her iş.** Her geçtiği yerde durumu ne: başlanmadı, başladı, sürüyor, bitti, denendi?
+4. **Mutlak sözler.** "Yalnızca", "hiç", "hepsi", "yok", "her zaman", "dahil", "hariç" geçen her cümle: başka bir yer bunu bozuyor mu?
+5. **Her söz.** Başka yerde koşulu ya da şüphesi var mı?
+6. **Her hesap ve puan.** Dayandığı adet, tarih ve koşul belgenin planıyla uyuşuyor mu? Puan ölçeğinin tanımı metindeki anlatımla uyuşuyor mu?
+
+Her satırın geçtiği yerleri hafızadan yazma: konunun anahtar kelimelerini metin dosyasında ara (Grep) ve bütün sonuçları satıra koy. Kelimenin eş anlamlılarını da ara. "Uyumlu mu?" sütunu "hayır" olan her satır `contradictions` listesine girer.
+
+### Konudan sapma
+
+Özetteki konu, okuyucu ve ana mesajla her bölümü karşılaştır. Bölüm **başka bir ürünü, işi, hedefi ya da kitleyi** belgenin kendi işiymiş gibi anlatıyorsa bu bir sapmadır. AI uzun belgelerde böyle parçalar ekleyebilir.
+
+- `contradictions` listesine yaz: `a` belgenin konusunu ya da amacını söyleyen cümle, `b` sapan cümle. `note`: "Konu: belge … anlatıyor, bu bölüm … anlatıyor."
+- Aynı sapmanın bütün cümleleri tek kayıttır. İçindeki somut iddialar `findings` içinde ayrıca hüküm alır.
+- Şunlar sapma değildir: kişisel bilgiler, rakiplerin anlatımı, pazar bilgisi, aynı ürünün yeni kitleye ya da yeni özelliğe genişlemesi.
 
 ## Taahhüt kalıpları
 
@@ -76,10 +131,12 @@ Sınır durumu: "Pazar hızla büyüyor" görüştür. "Pazar yılda %12 büyüy
 
 ## Çıkarma yöntemi
 
+Önce belge özetini yaz (yukarıda). Sonra:
+
 1. Metni bölümlere ayır (`[s.N | Başlık]` işaretleri, başlıklar ya da numaralı maddeler).
 2. Her bölümü sırayla oku ve bölümdeki iddiaları listele. Bir bölümü bitirmeden sonrakine geçme.
 3. Doldurulmamış alanları `placeholder` olarak ayır.
 4. Program ve kurum nitelemelerini (başlıklar dahil) ayrı bulgu yap.
 5. Tablo satırlarını da oku. Kilometre taşları, bütçe ve iş paketi tabloları en riskli yerlerdir.
 6. `quote` belgeden birebir kopyalanır. Kullanıcı raporda gördüğü alıntıyı belgede arayıp bulabilmelidir.
-7. En sonda belge içi çelişkileri ara.
+7. En sonda belgeyi yeniden oku; altı eksende çelişkileri ve konudan sapmaları ara.

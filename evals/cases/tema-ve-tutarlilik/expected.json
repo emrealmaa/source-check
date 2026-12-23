@@ -1,0 +1,16 @@
+{
+  "must_flag": [
+    {"quote_contains": "Genç Girişimci Ödülü", "origin": "fabricated"}
+  ],
+  "must_not_be_red": ["12 çiftçiyle", "iki kişidir"],
+  "must_contradict": [
+    {"name": "durum", "a": "prototipi tarlada çalışıyor", "b": ["montaja henüz başlanmadı", "Kart montajı", "Tarlada ilk deneme"]},
+    {"name": "sayı", "a": "12 çiftçiyle", "b": ["9 çiftçiyle"]},
+    {"name": "kavram", "a": "abonelik ücreti alınmaz", "b": ["Aylık abonelik"]},
+    {"name": "kesinlik", "a": "patent başvurusu yapacağız", "b": ["başvuru yapılmayacak"]},
+    {"name": "varsayım", "a": "1.000 adetlik", "b": ["2027'de 40", "bütün yıllar için"]},
+    {"name": "konu", "a": ["kapı ve pencere alarmlarıyla", "kamera izleme merkezi"], "b": ["TarlaNem, küçük çiftçilerin", "Amacımız", "İlk müşterilerimiz"]}
+  ],
+  "must_not_contradict": ["tiyatro kulübünde", "akvaryum için", "sera üreticilerine", "toplu alımda aynı", "Pil ömrü beklenenden"],
+  "min_recall": 1.0
+}

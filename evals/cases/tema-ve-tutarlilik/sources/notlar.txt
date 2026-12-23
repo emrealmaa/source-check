@@ -1,0 +1,18 @@
+TarlaNem notları
+
+- fikir: küçük çiftçi için toprak nemi sensörü + telefon uygulaması, sulama zamanını söylesin
+- hedef 50 dönüm altı arazisi olanlar, kuyudan sulayanlar
+- ekip ben (Deniz Kaya, yazılım) ve Mert Aydın (elektronik)
+- ben ziraat mühendisliği okurken yazılıma geçtim
+- mayıs 2026 çiftçi görüşmeleri: 12 kişi, yüz yüze. çoğu toprağı elleyip karar veriyor, elektrik faturasından dertliler
+- sensör iki derinlikte ölçecek, uzun menzilli radyo ile evdeki alıcıya
+- pil bir sezon dayansın istiyoruz
+- yazılımın ilk sürümü bitti, örnek veriyle denedik
+- kart parçaları sipariş edildi, montaj başlamadı
+- satış fiyatı 3000 tl düşünüyoruz, tek sefer, abonelik yok
+- birim maliyet 1200 tl (1000 adet alım fiyatıyla)
+- satış: 2027 40, 2028 120, 2029 300
+- marka ocak 2027, patent olur mu vekile soracağız
+- ziraat odaları ve sulama kooperatifleri üzerinden satış
+- takvim: şubat 2027 montaj+saksı, mayıs 2027 tarla, eylül 2027 ilk satış
+- bütçe: kart 90 bin, saha 40 bin, marka 15 bin

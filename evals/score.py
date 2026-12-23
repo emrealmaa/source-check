@@ -21,6 +21,8 @@ class ScoreResult:
     passed: bool
     missed: list[str] = field(default_factory=list)
     sources_provided_ok: bool = True
+    missed_contradictions: list[str] = field(default_factory=list)
+    false_contradictions: list[str] = field(default_factory=list)
 
 
 def _norm(text: str) -> str:
@@ -29,6 +31,16 @@ def _norm(text: str) -> str:
 
 def _matches(finding: dict, quote_contains: str, origin: str) -> bool:
     return finding["origin"] == origin and _norm(quote_contains) in _norm(finding["quote"])
+
+
+def _side_has(side: dict, texts: str | list[str]) -> bool:
+    options = [texts] if isinstance(texts, str) else texts
+    return any(_norm(text) in _norm(side["quote"]) for text in options)
+
+
+def _pairs(contradiction: dict, a: str | list[str], b: str | list[str]) -> bool:
+    x, y = contradiction["a"], contradiction["b"]
+    return (_side_has(x, a) and _side_has(y, b)) or (_side_has(y, a) and _side_has(x, b))
 
 
 def score(findings: dict, expected: dict) -> ScoreResult:
@@ -52,9 +64,23 @@ def score(findings: dict, expected: dict) -> ScoreResult:
     if "expect_sources_provided" in expected:
         sources_ok = findings["sources_provided"] == expected["expect_sources_provided"]
 
-    passed = recall >= expected.get("min_recall", 1.0) and not false_red and sources_ok
+    contradictions = findings["contradictions"]
+    missed_pairs = [
+        m["name"]
+        for m in expected.get("must_contradict", [])
+        if not any(_pairs(c, m["a"], m["b"]) for c in contradictions)
+    ]
+    false_pairs = [
+        text
+        for text in expected.get("must_not_contradict", [])
+        if any(_side_has(c["a"], text) or _side_has(c["b"], text) for c in contradictions)
+    ]
+
+    passed = (recall >= expected.get("min_recall", 1.0) and not false_red and sources_ok
+              and not missed_pairs and not false_pairs)
     return ScoreResult(recall=recall, false_red=false_red, passed=passed,
-                       missed=missed, sources_provided_ok=sources_ok)
+                       missed=missed, sources_provided_ok=sources_ok,
+                       missed_contradictions=missed_pairs, false_contradictions=false_pairs)
 
 
 def main(argv: list[str]) -> int:
@@ -77,6 +103,8 @@ def main(argv: list[str]) -> int:
     print(f"missed: {result.missed}")
     print(f"false_red: {result.false_red}")
     print(f"sources_provided_ok: {result.sources_provided_ok}")
+    print(f"missed_contradictions: {result.missed_contradictions}")
+    print(f"false_contradictions: {result.false_contradictions}")
     print(f"passed: {result.passed}")
     return 0 if result.passed else 1
 

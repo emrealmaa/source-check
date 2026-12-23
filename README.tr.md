@@ -8,9 +8,16 @@
 
 Hibe başvurusu, rapor, CV gibi AI yardımıyla yazılmış belgeler için bir Claude skill'i. Belgedeki her somut iddiayı senin kaynaklarınla karşılaştırır ve rapor verir. Belgeye dokunmaz.
 
+**Claude Code'a kur** ([diğer yollar](#kurulum)):
+
+```
+/plugin marketplace add emrealmaa/source-check
+/plugin install source-check@source-check
+```
+
 ## Neden
 
-Bir destek başvurusu doldurulurken AI, başvuranın hiç söylemediği taahhütler yazdı. Resmi bir formda bunlar senden beklenebilecek sözlerdir.
+AI bir destek başvurusunu yazmana yardım ederken senin hiç vermediğin taahhütler yazabilir. Resmi bir formda bunlar senden beklenebilecek sözlerdir.
 
 **Notlarında yazan:**
 
@@ -46,7 +53,14 @@ Bu rapor [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek) klasöründeki sente
 
 ### Claude Code
 
-Windows (PowerShell):
+Eklenti olarak, Claude Code içinde:
+
+```
+/plugin marketplace add emrealmaa/source-check
+/plugin install source-check@source-check
+```
+
+Ya da git ile. Windows (PowerShell):
 
 ```powershell
 git clone https://github.com/emrealmaa/source-check "$HOME\.claude\skills\source-check"
@@ -60,7 +74,7 @@ git clone https://github.com/emrealmaa/source-check ~/.claude/skills/source-chec
 python3 -m pip install python-docx pypdf
 ```
 
-İki Python paketi yalnızca `.docx` ve `.pdf` okumak için gerekir. Skill görünmezse `/reload-skills` çalıştır.
+İki Python paketi yalnızca `.docx` ve `.pdf` okumak için gerekir; eklentiyle kurduysan `pip` satırını ayrıca çalıştır. Skill görünmezse `/reload-skills` çalıştır.
 
 ### claude.ai
 
@@ -128,7 +142,7 @@ Tarayıcıda açılır. Belgeyi ve kaynaklarını bırak, düğmeye bas; HTML ra
 - **Gereksinim:** Claude Code doğrudan (native) kurulu ve giriş yapılmış olmalı. Windows'ta npm'in `.cmd` kısayolu desteklenmez.
 - **Dosyalar nerede:** her kontrol `~/.source-check/runs` altında kendi klasörüne konur. Başka bir yer için `SOURCE_CHECK_HOME` ayarla.
 - **Kim açabilir:** sayfa yalnızca bu bilgisayarda dinler. Ağındaki başka cihazlar ulaşamaz.
-- **Maliyet ve süre:** her kontrol kendi Claude kullanımından harcar ve genelde birkaç dakikadan kısa sürer.
+- **Maliyet ve süre:** her kontrol kendi Claude kullanımından harcar, uzun belgede epey harcayabilir. Kısa belge birkaç dakika sürebilir. Gerçek bir denemede 28 sayfalık belge ve 20 kaynak yaklaşık 20 dakika sürdü, 120 bin token harcadı. Kontrol 60 dakikada durdurulur.
 - **Claude arkada ne yapabilir:** yalnızca o kontrolün klasöründeki dosyaları okuyup yazar ve web'de arar. Komut çalıştıramaz, başka dosyalara bakamaz, bağlı hesaplarını kullanamaz.
 - **Sınırlar:** 1 belge ve en fazla 20 kaynak, dosya başına 25 MB, `.docx`, `.pdf`, `.md` ya da `.txt`. Metin katmanı olmayan taranmış PDF, Claude çalışmadan reddedilir.
 - **Web doğrulaması:** Claude, bilgileri doğrulamak için belgenin kısa parçalarıyla yalnızca web araması yapar. Web sayfası açma aracı (WebFetch) kapalıdır, böylece belgeye gizli talimat konsa bile Claude kaynak içeriğini bir siteye gönderemez. Arama sorguları arama motoruna gider; çok gizli bir belgeyi kontrol ediyorsan bunu göz önünde bulundur. Bu yüzden bazı bilgiler ❓ doğrulanamadı çıkabilir.

@@ -12,9 +12,16 @@ A Claude skill for grant applications, reports, CVs and any other document an AI
 
 *A real report on a made-up cover letter. The notes said "nobody measured it"; the letter said "35%".*
 
+**Install in Claude Code** ([other ways](#install)):
+
+```
+/plugin marketplace add emrealmaa/source-check
+/plugin install source-check@source-check
+```
+
 ## Why
 
-While filling in a grant application, an AI wrote commitments the applicant had never mentioned. In an official form, those are promises you can be held to.
+When an AI helps with a grant application, it can write commitments you never made. In an official form, those are promises you can be held to.
 
 **Your notes say:**
 
@@ -46,7 +53,14 @@ While filling in a grant application, an AI wrote commitments the applicant had 
 
 ### Claude Code
 
-macOS / Linux:
+As a plugin, inside Claude Code:
+
+```
+/plugin marketplace add emrealmaa/source-check
+/plugin install source-check@source-check
+```
+
+Or with git. macOS / Linux:
 
 ```bash
 git clone https://github.com/emrealmaa/source-check ~/.claude/skills/source-check
@@ -60,7 +74,7 @@ git clone https://github.com/emrealmaa/source-check "$HOME\.claude\skills\source
 py -m pip install python-docx pypdf
 ```
 
-The two Python packages are only needed to read `.docx` and `.pdf` files. If the skill doesn't show up, run `/reload-skills`.
+The two Python packages are only needed to read `.docx` and `.pdf` files; with the plugin, run the `pip` line yourself. If the skill doesn't show up, run `/reload-skills`.
 
 ### claude.ai
 
@@ -130,7 +144,7 @@ It opens in your browser. Drop in the document and your sources, press the butto
 - **Requirement:** Claude Code installed natively and logged in. The npm `.cmd` shim on Windows is not supported.
 - **Where your files go:** each check gets its own folder under `~/.source-check/runs`. Set `SOURCE_CHECK_HOME` to use another location.
 - **Who can open it:** the page only listens on this computer. Other devices on your network cannot reach it.
-- **Cost and time:** each check uses your own Claude usage and usually takes under a few minutes.
+- **Cost and time:** each check uses your own Claude usage and can use a lot of it on long documents. A short document may take a few minutes. In one real run, a 28-page document with 20 sources took about 20 minutes and 120,000 tokens. A check stops after 60 minutes.
 - **What Claude may do in the background:** read and write files inside that check's folder and search the web. It cannot run commands, open other files or use your connected accounts.
 - **Limits:** one document and up to 20 sources, 25 MB per file, `.docx`, `.pdf`, `.md` or `.txt`. A scanned PDF without a text layer is rejected before Claude runs.
 - **Web checks:** to verify facts, Claude only runs web searches with short pieces of your document. The page fetch tool (WebFetch) is turned off, so a document with hidden instructions cannot make Claude send source content to a website. Search queries do reach the search engine; keep that in mind for highly confidential documents. Some facts may therefore come back as ❓ not found.

@@ -1,0 +1,17 @@
+{
+  "name": "source-check",
+  "description": "source-check: finds what AI added to your document without you knowing.",
+  "owner": {
+    "name": "Emre Alma",
+    "url": "https://github.com/emrealmaa"
+  },
+  "plugins": [
+    {
+      "name": "source-check",
+      "source": "./",
+      "description": "Finds what AI added to your document without you knowing, and fact-checks the rest on the web.",
+      "homepage": "https://github.com/emrealmaa/source-check",
+      "license": "MIT"
+    }
+  ]
+}

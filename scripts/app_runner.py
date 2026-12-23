@@ -25,7 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
-TIMEOUT_S = 20 * 60
+TIMEOUT_S = 60 * 60
 TAIL = 20
 MAX_LOG = 5 * 1024 * 1024
 MAX_FIX_ROUNDS = 2
@@ -38,7 +38,7 @@ ALLOWED_TOOLS = ["WebSearch"]
 ERR_NO_CLAUDE = "Claude Code bulunamadı. Kurulum: https://claude.com/claude-code"
 ERR_NO_REPORT = "Rapor üretilemedi"
 ERR_INVALID = "Kontrol sonucu geçersiz"
-ERR_TIMEOUT = "Zaman aşımı (20 dakika)"
+ERR_TIMEOUT = f"Zaman aşımı ({TIMEOUT_S // 60} dakika)"
 ERR_BUSY = "Bir kontrol zaten sürüyor"
 
 

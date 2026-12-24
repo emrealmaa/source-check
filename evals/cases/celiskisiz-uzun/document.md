@@ -114,7 +114,7 @@ Yazacağımız onarım rehberi, en sık gördüğümüz 20 arızayı ve çözüm
 
 ## 13. İş bölümü ve bir onarım gününün akışı
 
-Araçta aynı anda en fazla sekiz kişi çalışır: Mert, Derya ya da Pınar'dan biri ve altı gönüllü. Gönüllülerin ikisi kayıt masasında durur, dördü tezgâhlarda onarım yapar. Kayıt masası aracın dışında, tentenin altındadır.
+Bir onarım gününde en fazla sekiz kişi çalışır: Mert, Derya ya da Pınar'dan biri ve altı gönüllü. Gönüllülerin ikisi kayıt masasında durur, dördü tezgâhlarda onarım yapar. Kayıt masası aracın dışında, tentenin altındadır.
 
 - 09.00: Araç meydana gelir, tente ve masalar kurulur.
 - 10.00: Kayıt başlar. Her cihaza bir numara verilir, arızası sahibinden dinlenir.

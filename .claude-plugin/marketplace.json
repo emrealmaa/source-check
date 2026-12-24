@@ -8,7 +8,11 @@
   "plugins": [
     {
       "name": "source-check",
-      "source": "./",
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/emrealmaa/source-check/releases/download/v1.1.3/source-check.zip",
+        "sha256": "5556e9db15d58844b7c85c11c288891a088336cbb77274c4690560b787d86527"
+      },
       "description": "Finds what AI added to your document without you knowing, and fact-checks the rest on the web.",
       "homepage": "https://github.com/emrealmaa/source-check",
       "license": "MIT"

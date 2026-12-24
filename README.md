@@ -53,6 +53,8 @@ When an AI helps with a grant application, it can write commitments you never ma
 
 **Only care about consistency?** Say "missing sources are fine, just check that it doesn't contradict itself". The report then leaves out unsourced claims.
 
+**Long document?** Above 1,500 words, the report also lists the places where nothing was flagged or quoted and the sources that were never used. Read those yourself: an empty place is not proof that it is fine.
+
 ## Install
 
 ### Claude Code

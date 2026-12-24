@@ -23,6 +23,7 @@ class ScoreResult:
     sources_provided_ok: bool = True
     missed_contradictions: list[str] = field(default_factory=list)
     false_contradictions: list[str] = field(default_factory=list)
+    too_many_contradictions: bool = False
 
 
 def _norm(text: str) -> str:
@@ -76,11 +77,14 @@ def score(findings: dict, expected: dict) -> ScoreResult:
         if any(_side_has(c["a"], text) or _side_has(c["b"], text) for c in contradictions)
     ]
 
+    too_many = len(contradictions) > expected.get("max_contradictions", len(contradictions))
+
     passed = (recall >= expected.get("min_recall", 1.0) and not false_red and sources_ok
-              and not missed_pairs and not false_pairs)
+              and not missed_pairs and not false_pairs and not too_many)
     return ScoreResult(recall=recall, false_red=false_red, passed=passed,
                        missed=missed, sources_provided_ok=sources_ok,
-                       missed_contradictions=missed_pairs, false_contradictions=false_pairs)
+                       missed_contradictions=missed_pairs, false_contradictions=false_pairs,
+                       too_many_contradictions=too_many)
 
 
 def main(argv: list[str]) -> int:
@@ -105,6 +109,7 @@ def main(argv: list[str]) -> int:
     print(f"sources_provided_ok: {result.sources_provided_ok}")
     print(f"missed_contradictions: {result.missed_contradictions}")
     print(f"false_contradictions: {result.false_contradictions}")
+    print(f"too_many_contradictions: {result.too_many_contradictions}")
     print(f"passed: {result.passed}")
     return 0 if result.passed else 1
 

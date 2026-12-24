@@ -166,9 +166,10 @@ Kontrolü bir AI modeli yapar; gözden kaçırabilir ve sonuçlar koşudan koşu
 py -m pip install -r requirements.txt
 py -m pytest
 py evals/score.py evals/cases/<vaka> <findings.json>
+py evals/measure.py evals/cases/<vaka>/expected.json <kosu1.json> <kosu2.json> ...
 ```
 
-`evals/cases` altında beklenen sonuçlarıyla sekiz sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
+`evals/cases` altında beklenen sonuçlarıyla dokuz sentetik belge var; biri uzun ve çelişkisizdir, yanlış alarmı yakalamak içindir. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
 
 ## Katkı
 

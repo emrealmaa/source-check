@@ -168,9 +168,10 @@ It is run by an AI model, so it can miss things and results can vary between run
 python -m pip install -r requirements.txt
 python -m pytest
 python evals/score.py evals/cases/<case> <findings.json>
+python evals/measure.py evals/cases/<case>/expected.json <run1.json> <run2.json> ...
 ```
 
-`evals/cases` holds eight synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
+`evals/cases` holds nine synthetic documents with expected results, one of them long and free of contradictions to catch false alarms. `score.py` compares a `findings.json` produced by the skill with them.
 
 ## Contributing
 

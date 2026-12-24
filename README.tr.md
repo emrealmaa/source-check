@@ -53,6 +53,8 @@ Bu rapor [`evals/cases/bigg-ornek`](evals/cases/bigg-ornek) klasöründeki sente
 
 **Yalnızca tutarlılık mı önemli?** "Kaynakta olmaması sorun değil, sadece çelişki var mı bak" de. Rapor kaynaksız iddiaları göstermez.
 
+**Belge uzun mu?** 1.500 kelimeden uzunsa rapor, hiçbir bulgu ya da alıntı çıkmayan yerleri ve hiç kullanılmayan kaynakları da listeler. Oraları kendin oku: boş görünen yer sorunsuz demek değildir.
+
 ## Kurulum
 
 ### Claude Code

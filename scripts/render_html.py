@@ -24,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from findings import validate  # noqa: E402
-from render_report import SECTIONS, TEXT, _marks, _section  # noqa: E402
+from render_report import SECTIONS, TEXT, _marks, _section, coverage_rows  # noqa: E402
 
 # Birleşen span'lerin rengini belirleyen önem sırası (önce olan en ağır): sınırları uzun alıntı
 # belirler, rengi ise içindeki en ağır hüküm. Çelişki, altered ile false arasındadır.
@@ -432,7 +432,18 @@ def _font(name: str) -> str:
     return base64.b64encode((ASSETS / "fonts" / name).read_bytes()).decode("ascii")
 
 
-def build_html(report: dict, text: str | None = None, sources: dict[str, str] | None = None) -> str:
+def _coverage_html(report: dict, left: list[str]) -> str:
+    rows = coverage_rows(report, left)
+    if not rows:
+        return ""
+    title = TEXT[report["language"]]["coverage"].format(n=len(rows))
+    hint = TEXT[report["language"]]["coverage_hint"]
+    items = "".join(f"<li><b>{html.escape(place)}</b>: {html.escape(result)}</li>" for place, result in rows)
+    return f'<section class="block"><h2 class="lbl">{html.escape(title)}</h2><p class="hint">{html.escape(hint)}</p><ul class="cover">{items}</ul></section>'
+
+
+def build_html(report: dict, text: str | None = None, sources: dict[str, str] | None = None,
+               left: list[str] | None = None) -> str:
     errors = validate(report)
     if errors:
         raise ValueError("Geçersiz findings: " + "; ".join(errors))
@@ -480,7 +491,8 @@ def build_html(report: dict, text: str | None = None, sources: dict[str, str] | 
         "CSS": css,
         "JS": (ASSETS / "report.js").read_text(encoding="utf-8"),
         "DATA": _embed_json(data),
+        "COVERAGE": _coverage_html(report, left or []),
     }
     template = (ASSETS / "report.html").read_text(encoding="utf-8")
     # tek geçişte doldurulur: bir değerin içindeki "{{...}}" yeniden işlenmez
-    return re.sub(r"\{\{(CSP|TITLE|CSS|JS|DATA)\}\}", lambda m: values[m.group(1)], template)
+    return re.sub(r"\{\{(CSP|TITLE|CSS|JS|DATA|COVERAGE)\}\}", lambda m: values[m.group(1)], template)

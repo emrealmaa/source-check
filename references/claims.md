@@ -87,6 +87,8 @@ Metin yaklaşık 1.500 kelimeden uzunsa çelişkiler birbirinden sayfalarca uzak
 
 `| Konu | Geçtiği her yer: konum + oradaki ifade | Uyumlu mu? |`
 
+Konumun yanına belgedeki ifadeyi **çift tırnak içinde, birebir** yaz (en az 8 karakter). Atlanan yerler bu alıntılardan bulunur.
+
 Satırları şu altı listeden topla; her listeyi bitirmeden sonrakine geçme:
 
 1. **Takvimdeki her iş.** Takvim, plan ya da kilometre taşı tablosundaki her satır için: aynı iş metinde, görev tablosunda ve hedeflerde hangi tarihle geçiyor? "Ay 3", "ilk yıl", "sonrasında" gibi göreli zamanları takvim tarihine çevir.

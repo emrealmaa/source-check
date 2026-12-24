@@ -12,6 +12,7 @@ Aynı anda tek iş çalışır; yuva (`CURRENT`) ve kilit (`LOCK`) bu modüldedi
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import shutil
@@ -245,16 +246,10 @@ def _release(job) -> None:
 
 
 def _save(job) -> None:
-    """Windows'ta okuyan bir istek job.json'u kısa süre kilitleyebilir; birkaç kez dener.
-
-    Son durum (done/error/cancelled) yazılır yazılmaz yuva boşalır; arayüz durumu görüp
-    hemen yeni iş başlatınca 409 almaz.
-    """
+    """Windows'ta okuyan bir istek job.json'u kısa süre kilitleyebilir; birkaç kez dener."""
     for attempt in range(20):
         try:
             job.save()
-            if job.state in ("done", "error", "cancelled"):
-                _release(job)
             return
         except PermissionError:
             if attempt == 19:
@@ -262,13 +257,28 @@ def _save(job) -> None:
             time.sleep(0.05)
 
 
+def _finish(job, **final) -> None:
+    """Son durumu (done/error/cancelled) önce diske yazar, sonra yuvayı boşaltıp görünür yapar.
+
+    Durum yazılmadan görünürse arayüz "bitti"yi görüp hemen yeni iş başlatınca 409 alabilir.
+    """
+    done = copy.copy(job)
+    vars(done).update(final)
+    try:
+        _save(done)
+    finally:  # disk yazılamasa da iş bellekte 'running' takılı kalmasın
+        with LOCK:
+            vars(job).update(final)
+            if CURRENT["job"] is job:
+                CURRENT.update(job=None, proc=None, cancel=False, timeout=False)
+
+
 def _note(job, line: str) -> None:
     job.log_tail = (job.log_tail + [line])[-TAIL:]
 
 
 def _fail(job, msg: str) -> None:
-    job.state, job.error = "error", msg
-    _save(job)
+    _finish(job, state="error", error=msg)
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -335,8 +345,7 @@ def _stopped(job) -> bool:
     if timeout:
         _fail(job, ERR_TIMEOUT)
     elif cancel:
-        job.state = "cancelled"
-        _save(job)
+        _finish(job, state="cancelled")
     return cancel or timeout
 
 
@@ -522,9 +531,7 @@ def _render(job, report: dict, text: str) -> None:
     (job.dir / "report.html").write_bytes(html.encode("utf-8"))
     if _stopped(job):  # adım 5 sürerken gelen iptal, adım bitince uygulanır
         return
-    job.headline = render_html.headline(report)
-    job.state = "done"
-    _save(job)
+    _finish(job, state="done", headline=render_html.headline(report))
 
 
 def _analyse(job) -> dict | None:

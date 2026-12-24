@@ -64,7 +64,9 @@ Eklenti olarak, Claude Code içinde:
 /plugin install source-check@source-check
 ```
 
-Ya da git ile. Windows (PowerShell):
+Bu yol son yayınlanan sürümü kurar, `main`'deki yayınlanmamış işleri değil. Yalnızca skill gelir; [yükleme sayfası](#yükleme-sayfası) için repoyu klonla.
+
+Ya da git ile; bu yol `main`'i alır. Windows (PowerShell):
 
 ```powershell
 git clone https://github.com/emrealmaa/source-check "$HOME\.claude\skills\source-check"
@@ -133,7 +135,7 @@ py scripts/render_report.py findings.json rapor.md --text belge.text.txt --html 
 
 ## Yükleme sayfası
 
-Claude ile kendin konuşmak istemezsen küçük bir yerel sayfa çalıştırabilirsin:
+Claude ile kendin konuşmak istemezsen küçük bir yerel sayfa çalıştırabilirsin. Sayfa git klonuyla gelir, eklentide ve ZIP'te yoktur:
 
 ```powershell
 py scripts/app.py
@@ -169,6 +171,13 @@ py evals/score.py evals/cases/<vaka> <findings.json>
 ```
 
 `evals/cases` altında beklenen sonuçlarıyla sekiz sentetik belge var. `score.py`, skill'in ürettiği `findings.json` dosyasını bunlarla karşılaştırır.
+
+### Sürüm çıkarma
+
+Eklenti, `.claude-plugin/marketplace.json` içindeki ZIP'i kurar; yani `main`'e birleştirmek eklenti kullanıcılarına ulaşmaz. Yeni sürüm için:
+
+1. Release'i `source-check.zip` dosyasıyla yayınla.
+2. Yeni bir PR'da `marketplace.json`'a yeni ZIP'in adresini ve SHA-256 değerini yaz. Yayınlanmış bir sürümün ZIP'ini değiştirme, kurulumlar hata verir.
 
 ## Katkı
 

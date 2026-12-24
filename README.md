@@ -64,7 +64,9 @@ As a plugin, inside Claude Code:
 /plugin install source-check@source-check
 ```
 
-Or with git. macOS / Linux:
+This installs the latest release, not the unreleased work on `main`. It contains the skill only; for the [upload page](#upload-page), clone the repository instead.
+
+Or with git, which gives you `main`. macOS / Linux:
 
 ```bash
 git clone https://github.com/emrealmaa/source-check ~/.claude/skills/source-check
@@ -135,7 +137,7 @@ python scripts/render_report.py findings.json report.md --text document.text.txt
 
 ## Upload page
 
-If you'd rather not talk to Claude yourself, run a small local page instead:
+If you'd rather not talk to Claude yourself, run a small local page instead. It comes with the git clone, not with the plugin or the ZIP:
 
 ```bash
 python scripts/app.py
@@ -171,6 +173,13 @@ python evals/score.py evals/cases/<case> <findings.json>
 ```
 
 `evals/cases` holds eight synthetic documents with expected results. `score.py` compares a `findings.json` produced by the skill with them.
+
+### Releasing
+
+The plugin installs the ZIP named in `.claude-plugin/marketplace.json`, so merging to `main` does not reach plugin users. For a new version:
+
+1. Publish the release with its `source-check.zip`.
+2. In a new PR, put the new ZIP's address and SHA-256 in `marketplace.json`. Do not replace the ZIP of a published release; installs would then fail.
 
 ## Contributing
 

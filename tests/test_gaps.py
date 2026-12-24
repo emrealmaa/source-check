@@ -69,6 +69,7 @@ def test_reports_separate_checked_from_unseen_and_escape():
     md = render(r, ["satır 9"])
     assert "BULGU ÇIKMAYAN YERLER (2)" in md
     assert "satır 9: dönüp bakıldığı belirtilmedi" in md
+    assert "sorun olmadığını kanıtlamaz" in md
     page = build_html(r, "x", None, ["satır 9"])
     assert "<b>satır 1</b>: &lt;b&gt;tablo&lt;/b&gt; başlığı" in page and "satır 9" in page
     assert "BULGU ÇIKMAYAN" not in render(report([finding("x")]))

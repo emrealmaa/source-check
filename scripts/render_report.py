@@ -58,6 +58,8 @@ TEXT = {
         "field_many": "alan",
         "coverage": "🔎 BULGU ÇIKMAYAN YERLER ({n})",
         "coverage_left": "dönüp bakıldığı belirtilmedi, kendin oku",
+        "coverage_hint": "Buradan bulgu ya da alıntı çıkmadı. Açıklamalar skill'in kendi notudur; "
+                         "sorun olmadığını kanıtlamaz.",
     },
     "en": {
         "title": "SOURCE CHECK REPORT — {document}",
@@ -86,6 +88,8 @@ TEXT = {
         "field_many": "fields",
         "coverage": "🔎 PLACES WITH NO FINDINGS ({n})",
         "coverage_left": "no second look recorded, read it yourself",
+        "coverage_hint": "Nothing was flagged or quoted here. The remarks are the skill's own notes; "
+                         "they don't prove there is no problem.",
     },
 }
 
@@ -268,7 +272,7 @@ def render(report: dict, left: list[str] | None = None) -> str:
 
     rows = coverage_rows(report, left or [])
     if rows:
-        out += [f'## {t["coverage"].format(n=len(rows))}', ""]
+        out += [f'## {t["coverage"].format(n=len(rows))}', "", t["coverage_hint"], ""]
         out += [f"- {_md(place)}: {_md(result)}" for place, result in rows] + [""]
 
     out += ["---", "", t["footnote"], ""]

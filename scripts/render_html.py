@@ -437,8 +437,9 @@ def _coverage_html(report: dict, left: list[str]) -> str:
     if not rows:
         return ""
     title = TEXT[report["language"]]["coverage"].format(n=len(rows))
+    hint = TEXT[report["language"]]["coverage_hint"]
     items = "".join(f"<li><b>{html.escape(place)}</b>: {html.escape(result)}</li>" for place, result in rows)
-    return f'<section class="block"><h2 class="lbl">{html.escape(title)}</h2><ul class="cover">{items}</ul></section>'
+    return f'<section class="block"><h2 class="lbl">{html.escape(title)}</h2><p class="hint">{html.escape(hint)}</p><ul class="cover">{items}</ul></section>'
 
 
 def build_html(report: dict, text: str | None = None, sources: dict[str, str] | None = None,

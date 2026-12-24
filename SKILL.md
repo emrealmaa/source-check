@@ -98,7 +98,8 @@ Sadece dünya bilgisi iddialarında (`statistic`, `regulation`, program ve kurum
  "contradictions": [{
    "a": {"location": "s.2 / 3. Üretim", "quote": "belgeden birebir alıntı"},
    "b": {"location": "s.5 / 7. Bütçe / 2. kalem", "quote": "belgeden birebir alıntı"},
-   "note": "neden çeliştikleri"}]}
+   "note": "neden çeliştikleri"}],
+ "rechecked": []}
 ```
 
 - `language`: belgenin dili, `tr` ya da `en`. Rapor bu dilde basılır, `note` ve `suggestion` alanlarını da bu dilde yaz.
@@ -108,12 +109,20 @@ Sadece dünya bilgisi iddialarında (`statistic`, `regulation`, program ve kurum
 - 🔴 bulgularda `suggestion` alanına şunu yaz: "Senin planın/bilgin değilse sil ya da gerçeğiyle değiştir." (EN: "If this isn't your plan/fact, remove it or replace it with the real one.")
 - Dosyayı kaydet ve denetle: `python SKILL_DIR/scripts/findings.py findings.json`
   Hata çıkarsa düzelt ve `OK` görene kadar tekrar çalıştır.
+- **Metin 1.500 kelimeden uzunsa atlanan yerlere dön:**
+  `python SKILL_DIR/scripts/gaps.py findings.json --text <belge-adı>.text.txt --table <belge-adı>.gecisler.md --sources <kaynak dosyalar>`
+  Komut, hiçbir bulgunun, çelişkinin ya da geçiş tablosu satırının alıntı yapmadığı satır aralıklarını ve hiç kullanılmayan kaynakları listeler. Her biri için o satırları (ya da kaynağı) **yeniden oku** ve şunlardan birini yap:
+  - Eksik iddia varsa bulgu ekle. Tabloda olmayan bir konu varsa tabloya satırını ekle, konunun kelimelerini metinde ara, uyuşmuyorsa `contradictions` listesine yaz.
+  - Yazılacak bir şey yoksa `findings.json` içindeki `rechecked` listesine ekle: `{"place": "komutun yazdığı ad, birebir", "result": "ne var, neden bulgu yok; tek cümle"}`. Yeniden okumadığın yeri buraya yazma.
+
+  Komutu `OK` yazana kadar, en fazla iki kez tekrarla. Kalanlar raporda "bakıldığı belirtilmedi" diye görünür.
 
 ### 7. Raporu bas
 
-`python SKILL_DIR/scripts/render_report.py findings.json <belge-adı>.source-check.md --text <belge-adı>.text.txt --html <belge-adı>.source-check.html --sources <kaynak dosyalar>`
+`python SKILL_DIR/scripts/render_report.py findings.json <belge-adı>.source-check.md --text <belge-adı>.text.txt --html <belge-adı>.source-check.html --table <belge-adı>.gecisler.md --sources <kaynak dosyalar>`
 
 - Markdown yolu findings.json'dan hemen sonra gelir. `--sources` en sona yazılır; kaynak dosyaların yollarını boşlukla sıralar. "bu sohbet" gibi dosyası olmayan kaynakları yazma. Hiç kaynak dosyası yoksa (yalnızca "bu sohbet" ya da kaynak yok) `--sources` bayrağını tamamen çıkar. `.docx` ve `.pdf` kaynak dosyaları doğrudan `--sources`a verilebilir.
+- `--table` yalnızca geçiş tablosu yazıldıysa eklenir.
 - Komut raporu hem ekrana basar hem dosyaya yazar. Çıktıyı `>` ile yönlendirme; PowerShell dosyayı bozar.
 - HTML rapor tek dosyadır, internetsiz açılır. `--text` ve `--sources` yalnızca `--html` ile birlikte işe yarar.
 - stderr'de `UYARI:` satırı çıkarsa kullanıcıya aktar. `UYARI: nearest_not_in_source: F3` ise F3'ün `nearest.quote` metni kaynakta bulunamadı ve HTML'de gösterilmedi: alıntıyı kaynaktan birebir düzeltip komutu yeniden çalıştır. `UYARI: source_ref_not_in_source: F5` ise F5'in `source_refs` alıntısı kaynakta bulunamadı; bu yalnızca uyarıdır, kullanıcıya söyle ve alıntıyı kontrol et.

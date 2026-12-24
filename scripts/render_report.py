@@ -56,6 +56,8 @@ TEXT = {
         "suggestion": "Öneri",
         "field_one": "alan",
         "field_many": "alan",
+        "coverage": "🔎 BULGU ÇIKMAYAN YERLER ({n})",
+        "coverage_left": "dönüp bakıldığı belirtilmedi, kendin oku",
     },
     "en": {
         "title": "SOURCE CHECK REPORT — {document}",
@@ -82,6 +84,8 @@ TEXT = {
         "suggestion": "Suggestion",
         "field_one": "field",
         "field_many": "fields",
+        "coverage": "🔎 PLACES WITH NO FINDINGS ({n})",
+        "coverage_left": "no second look recorded, read it yourself",
     },
 }
 
@@ -223,7 +227,14 @@ def _placeholder_rows(items: list[dict], t: dict) -> list[str]:
     return rows
 
 
-def render(report: dict) -> str:
+def coverage_rows(report: dict, left: list[str]) -> list[tuple[str, str]]:
+    """(yer, sonuç): dönüp bakılan yerler ve bakıldığı belirtilmeyenler ayrı ayrı görünür."""
+    unseen = TEXT[report["language"]]["coverage_left"]
+    return ([(name, unseen) for name in left]
+            + [(r["place"], r["result"]) for r in report.get("rechecked", [])])
+
+
+def render(report: dict, left: list[str] | None = None) -> str:
     errors = validate(report)
     if errors:
         raise ValueError("Geçersiz findings: " + "; ".join(errors))
@@ -255,12 +266,17 @@ def render(report: dict) -> str:
                 out += _short_row(f) if name in SHORT_SECTIONS else _detail_row(f, t)
         out.append("")
 
+    rows = coverage_rows(report, left or [])
+    if rows:
+        out += [f'## {t["coverage"].format(n=len(rows))}', ""]
+        out += [f"- {_md(place)}: {_md(result)}" for place, result in rows] + [""]
+
     out += ["---", "", t["footnote"], ""]
     return "\n".join(out)
 
 
 USAGE = ("python scripts/render_report.py findings.json [rapor.md] "
-         "[--text metin.txt] [--html rapor.html] [--sources dosya ...]")
+         "[--text metin.txt] [--html rapor.html] [--table gecisler.md] [--sources dosya ...]")
 
 
 def _read(path: str) -> str:
@@ -303,6 +319,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("markdown", nargs="?")
     parser.add_argument("--text")
     parser.add_argument("--html")
+    parser.add_argument("--table")
     parser.add_argument("--sources", nargs="+", default=[])
     try:
         args = parser.parse_args(argv[1:])
@@ -321,20 +338,36 @@ def main(argv: list[str]) -> int:
               "--sources'u komutun en sonuna yaz (rapor.md yolundan sonra).", file=sys.stderr)
         return 2
     if not args.html:
-        for flag, given in (("--text", args.text), ("--sources", args.sources)):
+        for flag, given in (("--text", args.text), ("--table", args.table), ("--sources", args.sources)):
             if given:
                 print(f"UYARI: {flag} verildi ama --html yok; {flag} yok sayıldı.", file=sys.stderr)
-    inputs = {Path(p).resolve() for p in [args.text, *args.sources] if p}
+    inputs = {Path(p).resolve() for p in [args.text, args.table, *args.sources] if p}
     if len(set(outs)) < len(outs) or inputs & set(outs):
         print("Rapor dosyaları birbirinin ya da girdi dosyalarının üzerine yazılamaz", file=sys.stderr)
         return 2
     with open(args.findings, encoding="utf-8-sig") as fh:
         report = json.load(fh)
+    doc_text, left = None, []
+    if args.html:
+        try:
+            doc_text = _read(args.text) if args.text else None
+            table = _read(args.table) if args.table else ""
+        except OSError as exc:
+            print(f"Dosya okunamadı: {exc.filename}", file=sys.stderr)
+            return 2
+    errors = validate(report)
+    if doc_text is not None and not errors:
+        from gaps import is_long, untouched  # döngüsel içe aktarmayı önler
+
+        if is_long(doc_text):
+            left = [name for name, _ in untouched(report, doc_text, table, args.sources)]
     try:
-        text = render(report)
+        text = render(report, left)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1
+    for name in left:
+        print(f"UYARI: not_rechecked: {name}", file=sys.stderr)
     # Markdown önce yazılır: HTML tarafındaki bir hata Markdown raporu kaybettirmesin
     if args.markdown:
         try:
@@ -346,16 +379,11 @@ def main(argv: list[str]) -> int:
     if args.html:
         from render_html import build_html, check_sources  # döngüsel içe aktarmayı önler
 
-        try:
-            doc_text = _read(args.text) if args.text else None
-        except OSError as exc:
-            print(f"Dosya okunamadı: {exc.filename}", file=sys.stderr)
-            return 2
         sources = _read_sources(args.sources)
         if sources:
             for warning in check_sources(report, sources)[1]:
                 print(warning, file=sys.stderr)
-        page = build_html(report, doc_text, sources or None)
+        page = build_html(report, doc_text, sources or None, left)
         try:
             Path(args.html).write_bytes(page.encode("utf-8"))
         except OSError as exc:

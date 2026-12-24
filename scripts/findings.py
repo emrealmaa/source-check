@@ -178,6 +178,11 @@ def validate(report: dict) -> list[str]:
     else:
         for i, c in enumerate(report["contradictions"]):
             errors.extend(_validate_contradiction(i, c))
+    rechecked = report.get("rechecked", [])
+    if not isinstance(rechecked, list) or any(
+            not isinstance(r, dict) or not _is_text(r.get("place")) or not _is_text(r.get("result"))
+            for r in rechecked):
+        errors.append('rechecked öğeleri {"place": ..., "result": ...} olmalı, ikisi de dolu metin')
     if not isinstance(report["findings"], list):
         return errors + ["findings bir liste olmalı"]
 

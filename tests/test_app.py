@@ -668,25 +668,25 @@ def test_report_route_no_extra_csp(client):
     assert status == 200 and headers["Content-Security-Policy"] == app.CSP
 
 
-def test_report_ready_as_soon_as_done(client, monkeypatch):
-    """Durum "done" göründüğü anda rapor açılır; son kayıt diske henüz yazılmamış olsa bile."""
-    saved = threading.Event()
+def test_done_means_saved_and_slot_free(client, monkeypatch):
+    """Son kayıt yavaş olsa bile "done" göründüğü anda rapor açılır, disk günceldir, yeni iş başlar."""
     real = app.Job.save
 
     def slow_save(job):
         if job.state == "done":
-            saved.wait(10)
+            time.sleep(0.6)
         real(job)
 
     monkeypatch.setattr(app.Job, "save", slow_save)
-    try:
-        jid, data = run_job(client)
-        assert data["state"] == "done"
-        assert app.find_job(jid).state == "running"  # diskteki kayıt hâlâ eski
-        for name in ("report.html", "report.md"):
-            assert client.request("GET", f"/runs/{jid}/{name}")[0] == 200, name
-    finally:
-        saved.set()
+    jid, data = run_job(client)
+    assert data["state"] == "done"
+    second = client.new_job()
+    client.put_text(second)
+    assert client.start(second)[0] == 200  # 409 değil
+    assert app.find_job(jid).state == "done"
+    for name in ("report.html", "report.md"):
+        assert client.request("GET", f"/runs/{jid}/{name}")[0] == 200, name
+    client.wait(second)
 
 
 def test_report_route_rejects_bad_ids(client):
@@ -787,24 +787,24 @@ def test_early_reject_with_body_returns_clean_error(client):
         assert status == 400
 
 
-def test_job_slot_frees_when_terminal_state_saved(client, monkeypatch):
-    seen = []
-    real = app_runner._save
-
-    def spy(job):
-        real(job)
-        if job.state in ("done", "error", "cancelled"):
-            with app_runner.LOCK:
-                seen.append(app_runner.CURRENT["job"])
-
-    monkeypatch.setattr(app_runner, "_save", spy)
-    jid, data = run_job(client)
-    assert data["state"] == "done"
-    assert seen and seen[-1] is None  # son durum yazılır yazılmaz yuva boş
-    second = client.new_job()
-    client.put_text(second)
-    assert client.start(second)[0] == 200
-    client.wait(second)
+@pytest.mark.parametrize("mode, state", [("ok", "done"), ("no_findings", "error")])
+def test_job_slot_frees_when_terminal_state_visible(client, monkeypatch, mode, state):
+    """Son durum görünür olduğunda yuva boştur: arada yakalanabilecek bir an yoktur."""
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", mode)
+    jid = client.new_job()
+    client.put_text(jid)
+    assert client.start(jid)[0] == 200
+    with app_runner.LOCK:
+        job = app_runner.CURRENT["job"]
+    end = time.monotonic() + 15
+    while time.monotonic() < end:
+        with app_runner.LOCK:
+            seen, slot = job.state, app_runner.CURRENT["job"]
+        if seen != "running":
+            break
+        time.sleep(0.001)
+    assert seen == state
+    assert slot is not job
 
 
 def test_origin_foreign_rejected(client):
